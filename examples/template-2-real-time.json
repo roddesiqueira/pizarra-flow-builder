@@ -1,0 +1,799 @@
+{
+  "version": 1,
+  "id": "tplrealtime",
+  "name": "Template 2: Real time",
+  "updatedAt": 1798026822197,
+  "nodes": [
+    {
+      "id": "sla",
+      "type": "note",
+      "position": {
+        "x": 0,
+        "y": -290
+      },
+      "width": 430,
+      "height": 190,
+      "data": {
+        "kind": "note",
+        "label": "SLAs\n- Action within 5 s of the event, for 95% of events.\n- App state less than 10 s old.\n- Live dashboard less than 1 min old.\n- Available 99.9% of the time.\n- Page on-call if the lag passes 30 s.",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "why",
+      "type": "note",
+      "position": {
+        "x": 470,
+        "y": -290
+      },
+      "width": 430,
+      "height": 190,
+      "data": {
+        "kind": "note",
+        "label": "When to use it\n- Something happens because of the data: block, alert, adjust.\n- Costs more: compute runs all day, sized for the peak.\nAsk first: what happens if this arrives 10 minutes late?",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "green",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "za",
+      "type": "zone",
+      "position": {
+        "x": 260,
+        "y": -60
+      },
+      "width": 1500,
+      "height": 960,
+      "data": {
+        "kind": "zone",
+        "label": "Region A: primary",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "ev",
+      "type": "wide",
+      "position": {
+        "x": 0,
+        "y": 60
+      },
+      "data": {
+        "kind": "source",
+        "label": "App events",
+        "sub": "Clicks, payments, sensors",
+        "icon": "click",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "db",
+      "type": "wide",
+      "position": {
+        "x": 0,
+        "y": 340
+      },
+      "data": {
+        "kind": "source",
+        "label": "App database",
+        "sub": "Reference data",
+        "icon": "database",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "k1",
+      "type": "tile",
+      "position": {
+        "x": 290,
+        "y": 60
+      },
+      "data": {
+        "kind": "queue",
+        "label": "events topic",
+        "sub": "",
+        "icon": "mail",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "delivery": {
+            "picks": [
+              "At least once",
+              "Ordered by key"
+            ],
+            "note": ""
+          },
+          "retention": {
+            "picks": [],
+            "note": "7 days, to replay"
+          }
+        }
+      }
+    },
+    {
+      "id": "cdc",
+      "type": "tile",
+      "position": {
+        "x": 290,
+        "y": 340
+      },
+      "data": {
+        "kind": "transform",
+        "label": "CDC connector",
+        "sub": "",
+        "icon": "branch",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Continuous"
+            ],
+            "note": ""
+          },
+          "load": {
+            "picks": [
+              "CDC"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "ref",
+      "type": "wide",
+      "position": {
+        "x": 480,
+        "y": 355
+      },
+      "data": {
+        "kind": "storage",
+        "label": "silver.reference",
+        "sub": "Silver · current state",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Merge / upsert"
+            ],
+            "note": ""
+          },
+          "history": {
+            "picks": [
+              "SCD type 1"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "str",
+      "type": "tile",
+      "position": {
+        "x": 760,
+        "y": 60
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Validate + enrich",
+        "sub": "",
+        "icon": "radio",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Continuous"
+            ],
+            "note": ""
+          },
+          "late": {
+            "picks": [
+              "Watermark"
+            ],
+            "note": "10 min"
+          },
+          "errors": {
+            "picks": [
+              "Checkpoint & resume"
+            ],
+            "note": ""
+          },
+          "alerting": {
+            "picks": [
+              "Consumer lag",
+              "Page on-call"
+            ],
+            "note": ""
+          },
+          "parallelism": {
+            "picks": [
+              "Autoscaling"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "dlq",
+      "type": "tile",
+      "position": {
+        "x": 1000,
+        "y": -10
+      },
+      "data": {
+        "kind": "queue",
+        "label": "Dead-letter queue",
+        "sub": "",
+        "icon": "inbox",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "alerting": {
+            "picks": [
+              "Volume anomaly"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "act",
+      "type": "tile",
+      "position": {
+        "x": 1000,
+        "y": 190
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Decide",
+        "sub": "",
+        "icon": "zap",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "freshness": {
+            "picks": [],
+            "note": "< 5 s"
+          },
+          "delivery": {
+            "picks": [
+              "Idempotent writes"
+            ],
+            "note": "by event_id"
+          }
+        }
+      }
+    },
+    {
+      "id": "api",
+      "type": "tile",
+      "position": {
+        "x": 1900,
+        "y": 190
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Action API",
+        "sub": "",
+        "icon": "globe",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "lb",
+      "type": "wide",
+      "position": {
+        "x": 1230,
+        "y": 400
+      },
+      "data": {
+        "kind": "storage",
+        "label": "Current state",
+        "sub": "Lakebase",
+        "icon": "lakebase",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Merge / upsert"
+            ],
+            "note": ""
+          },
+          "freshness": {
+            "picks": [],
+            "note": "< 10 s"
+          }
+        }
+      }
+    },
+    {
+      "id": "app",
+      "type": "tile",
+      "position": {
+        "x": 1900,
+        "y": 390
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Web app",
+        "sub": "",
+        "icon": "monitor",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "br",
+      "type": "wide",
+      "position": {
+        "x": 480,
+        "y": 640
+      },
+      "data": {
+        "kind": "storage",
+        "label": "bronze.events",
+        "sub": "Bronze · raw",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Append"
+            ],
+            "note": ""
+          },
+          "retention": {
+            "picks": [
+              "1 year"
+            ],
+            "note": "to reprocess"
+          }
+        }
+      }
+    },
+    {
+      "id": "sv",
+      "type": "wide",
+      "position": {
+        "x": 1000,
+        "y": 640
+      },
+      "data": {
+        "kind": "storage",
+        "label": "silver.events",
+        "sub": "Silver · cleaned",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Append"
+            ],
+            "note": ""
+          },
+          "quality": {
+            "picks": [
+              "Unique key"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "ag",
+      "type": "tile",
+      "position": {
+        "x": 1240,
+        "y": 625
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Aggregate",
+        "sub": "",
+        "icon": "workflow",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Continuous"
+            ],
+            "note": ""
+          },
+          "late": {
+            "picks": [
+              "Watermark"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "gd",
+      "type": "wide",
+      "position": {
+        "x": 1430,
+        "y": 640
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.metrics_1min",
+        "sub": "Gold · business",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "freshness": {
+            "picks": [
+              "< 1 min"
+            ],
+            "note": ""
+          },
+          "load": {
+            "picks": [
+              "Merge / upsert"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "da",
+      "type": "tile",
+      "position": {
+        "x": 1900,
+        "y": 620
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Live dashboard",
+        "sub": "",
+        "icon": "chart",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "zb",
+      "type": "zone",
+      "position": {
+        "x": 0,
+        "y": 970
+      },
+      "width": 1760,
+      "height": 330,
+      "data": {
+        "kind": "zone",
+        "label": "Region B: warm standby",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "k2",
+      "type": "tile",
+      "position": {
+        "x": 40,
+        "y": 1040
+      },
+      "data": {
+        "kind": "queue",
+        "label": "events topic (copy)",
+        "sub": "",
+        "icon": "mail",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "delivery": {
+            "picks": [],
+            "note": "async, seconds behind"
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "type": "tile",
+      "position": {
+        "x": 400,
+        "y": 1040
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Standby stream",
+        "sub": "",
+        "icon": "radio",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [],
+            "note": "off until failover"
+          }
+        }
+      }
+    },
+    {
+      "id": "l2",
+      "type": "wide",
+      "position": {
+        "x": 700,
+        "y": 1055
+      },
+      "data": {
+        "kind": "storage",
+        "label": "State copy",
+        "sub": "Replica",
+        "icon": "lakebase",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "dr",
+      "type": "note",
+      "position": {
+        "x": 1060,
+        "y": 1020
+      },
+      "width": 660,
+      "height": 190,
+      "data": {
+        "kind": "note",
+        "label": "RPO seconds, RTO 15 min\n- Start the standby stream from a time just before the failure.\n- It will read some events twice. Writes are idempotent, so nothing doubles.\n- Checkpoints are not copied: offsets differ between regions.\n- Point the app and the API at region B. Practise it every quarter.",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "aspects": {}
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ev-k1",
+      "type": "flow",
+      "source": "ev",
+      "target": "k1",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "db-cdc",
+      "type": "flow",
+      "source": "db",
+      "target": "cdc",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "cdc-ref",
+      "type": "flow",
+      "source": "cdc",
+      "target": "ref",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k1-str",
+      "type": "flow",
+      "source": "k1",
+      "target": "str",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "ref-str",
+      "type": "flow",
+      "source": "ref",
+      "target": "str",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "str-act",
+      "type": "flow",
+      "source": "str",
+      "target": "act",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "act-api",
+      "type": "flow",
+      "source": "act",
+      "target": "api",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "act-lb",
+      "type": "flow",
+      "source": "act",
+      "target": "lb",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "lb-app",
+      "type": "flow",
+      "source": "lb",
+      "target": "app",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "str-sv",
+      "type": "flow",
+      "source": "str",
+      "target": "sv",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "sv-ag",
+      "type": "flow",
+      "source": "sv",
+      "target": "ag",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "ag-gd",
+      "type": "flow",
+      "source": "ag",
+      "target": "gd",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "gd-da",
+      "type": "flow",
+      "source": "gd",
+      "target": "da",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k2-s2",
+      "type": "flow",
+      "source": "k2",
+      "target": "s2",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "s2-l2",
+      "type": "flow",
+      "source": "s2",
+      "target": "l2",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "str-dlq",
+      "type": "flow",
+      "source": "str",
+      "target": "dlq",
+      "data": {
+        "label": "invalid",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k1-br",
+      "type": "flow",
+      "source": "k1",
+      "target": "br",
+      "data": {
+        "label": "raw copy",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k1-k2",
+      "type": "flow",
+      "source": "k1",
+      "target": "k2",
+      "data": {
+        "label": "replicate",
+        "mode": "stream"
+      }
+    }
+  ],
+  "aspects": {},
+  "practice": {
+    "prompt": "Generic real-time platform: events must trigger an action in seconds, and people need a live view.",
+    "notes": "How to tell it\n1. A decision depends on these seconds, so a stream is worth its cost.\n2. Kafka absorbs peaks and lets me replay.\n3. The action reads from the stream, not from gold.\n4. Every write can be repeated safely.\n5. If the region fails, a standby job continues from the replicated topic.",
+    "minutes": 45
+  }
+}

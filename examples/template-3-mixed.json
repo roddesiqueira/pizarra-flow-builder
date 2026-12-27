@@ -1,0 +1,1178 @@
+{
+  "version": 1,
+  "id": "tplmixed",
+  "name": "Template 3: Batch + real time",
+  "updatedAt": 1798026822238,
+  "nodes": [
+    {
+      "id": "sla",
+      "type": "note",
+      "position": {
+        "x": 0,
+        "y": -290
+      },
+      "width": 430,
+      "height": 190,
+      "data": {
+        "kind": "note",
+        "label": "SLAs by tier\n- Hot: action in < 5 s, 99.9% available.\n- Warm: operations dashboard < 15 min old.\n- Cold: reports by 07:00, reconciled with the source.\nEach table has one owner and one freshness target.",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "why",
+      "type": "note",
+      "position": {
+        "x": 470,
+        "y": -290
+      },
+      "width": 430,
+      "height": 190,
+      "data": {
+        "kind": "note",
+        "label": "When to use it\n- Several teams, very different needs. The most common case.\n- One copy of the logic: not two pipelines that disagree.\n- Tag compute by team, so each tier shows its cost.",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "green",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "zh",
+      "type": "zone",
+      "position": {
+        "x": 560,
+        "y": -70
+      },
+      "width": 1090,
+      "height": 350,
+      "data": {
+        "kind": "zone",
+        "label": "Hot: seconds, runs all day",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "zc",
+      "type": "zone",
+      "position": {
+        "x": 560,
+        "y": 310
+      },
+      "width": 1390,
+      "height": 870,
+      "data": {
+        "kind": "zone",
+        "label": "Warm and cold: one shared pipeline",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "ev",
+      "type": "wide",
+      "position": {
+        "x": 0,
+        "y": 100
+      },
+      "data": {
+        "kind": "source",
+        "label": "App events",
+        "sub": "Clicks, payments, sensors",
+        "icon": "click",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "db",
+      "type": "wide",
+      "position": {
+        "x": 0,
+        "y": 560
+      },
+      "data": {
+        "kind": "source",
+        "label": "App database",
+        "sub": "Orders, customers",
+        "icon": "database",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "fl",
+      "type": "wide",
+      "position": {
+        "x": 0,
+        "y": 840
+      },
+      "data": {
+        "kind": "source",
+        "label": "File drop",
+        "sub": "Partners, CSV",
+        "icon": "file",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "k1",
+      "type": "tile",
+      "position": {
+        "x": 290,
+        "y": 100
+      },
+      "data": {
+        "kind": "queue",
+        "label": "events topic",
+        "sub": "",
+        "icon": "mail",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "delivery": {
+            "picks": [
+              "At least once",
+              "Ordered by key"
+            ],
+            "note": ""
+          },
+          "retention": {
+            "picks": [],
+            "note": "7 days"
+          }
+        }
+      }
+    },
+    {
+      "id": "i1",
+      "type": "tile",
+      "position": {
+        "x": 290,
+        "y": 560
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Lakeflow Connect",
+        "sub": "",
+        "icon": "plug",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Every 5 min"
+            ],
+            "note": ""
+          },
+          "load": {
+            "picks": [
+              "CDC"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "i2",
+      "type": "tile",
+      "position": {
+        "x": 290,
+        "y": 840
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Auto Loader",
+        "sub": "",
+        "icon": "cloudUpload",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "File arrival"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "str",
+      "type": "tile",
+      "position": {
+        "x": 610,
+        "y": 0
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Real-time stream",
+        "sub": "",
+        "icon": "radio",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Continuous"
+            ],
+            "note": ""
+          },
+          "freshness": {
+            "picks": [],
+            "note": "< 5 s"
+          },
+          "late": {
+            "picks": [
+              "Watermark"
+            ],
+            "note": ""
+          },
+          "errors": {
+            "picks": [
+              "Checkpoint & resume"
+            ],
+            "note": ""
+          },
+          "alerting": {
+            "picks": [
+              "Consumer lag",
+              "Page on-call"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "mod",
+      "type": "tile",
+      "position": {
+        "x": 1000,
+        "y": 0
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Model Serving",
+        "sub": "",
+        "icon": "bot",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "freshness": {
+            "picks": [
+              "< 1 s"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "api",
+      "type": "tile",
+      "position": {
+        "x": 1370,
+        "y": 0
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Action API",
+        "sub": "",
+        "icon": "globe",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "delivery": {
+            "picks": [
+              "Idempotent writes"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "b1",
+      "type": "wide",
+      "position": {
+        "x": 600,
+        "y": 420
+      },
+      "data": {
+        "kind": "storage",
+        "label": "bronze.events",
+        "sub": "Bronze · raw",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Append"
+            ],
+            "note": ""
+          },
+          "schedule": {
+            "picks": [
+              "Every 5 min"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "b2",
+      "type": "wide",
+      "position": {
+        "x": 600,
+        "y": 575
+      },
+      "data": {
+        "kind": "storage",
+        "label": "bronze.orders",
+        "sub": "Bronze · raw",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Append"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "b3",
+      "type": "wide",
+      "position": {
+        "x": 600,
+        "y": 855
+      },
+      "data": {
+        "kind": "storage",
+        "label": "bronze.partners",
+        "sub": "Bronze · raw",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Append"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "cl",
+      "type": "tile",
+      "position": {
+        "x": 870,
+        "y": 560
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Clean + conform",
+        "sub": "",
+        "icon": "workflow",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Every 5 min"
+            ],
+            "note": ""
+          },
+          "load": {
+            "picks": [
+              "Merge / upsert"
+            ],
+            "note": ""
+          },
+          "quality": {
+            "picks": [
+              "Not null",
+              "Unique key"
+            ],
+            "note": ""
+          },
+          "errors": {
+            "picks": [
+              "Quarantine table"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "s1",
+      "type": "wide",
+      "position": {
+        "x": 1060,
+        "y": 420
+      },
+      "data": {
+        "kind": "storage",
+        "label": "silver.events",
+        "sub": "Silver · cleaned",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "parallelism": {
+            "picks": [
+              "Liquid clustering"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "s2",
+      "type": "wide",
+      "position": {
+        "x": 1060,
+        "y": 640
+      },
+      "data": {
+        "kind": "storage",
+        "label": "silver.orders",
+        "sub": "Silver · cleaned",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "access": {
+            "picks": [
+              "PII tags",
+              "Column masks"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "w1",
+      "type": "tile",
+      "position": {
+        "x": 1330,
+        "y": 400
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Build metrics",
+        "sub": "",
+        "icon": "calendar",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Every 5 min"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "g1",
+      "type": "wide",
+      "position": {
+        "x": 1530,
+        "y": 415
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.operations",
+        "sub": "Gold · business",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "freshness": {
+            "picks": [
+              "< 15 min"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "ops",
+      "type": "tile",
+      "position": {
+        "x": 2000,
+        "y": 400
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Operations",
+        "sub": "",
+        "icon": "speed",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "c1",
+      "type": "tile",
+      "position": {
+        "x": 1330,
+        "y": 640
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Build star schema",
+        "sub": "",
+        "icon": "calendar",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Daily"
+            ],
+            "note": "04:00"
+          }
+        }
+      }
+    },
+    {
+      "id": "g2",
+      "type": "wide",
+      "position": {
+        "x": 1530,
+        "y": 600
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.fact_orders",
+        "sub": "Gold · business",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "freshness": {
+            "picks": [
+              "< 24 h"
+            ],
+            "note": "by 07:00"
+          }
+        }
+      }
+    },
+    {
+      "id": "g3",
+      "type": "wide",
+      "position": {
+        "x": 1530,
+        "y": 770
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.dim_customer",
+        "sub": "Gold · business",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "history": {
+            "picks": [
+              "SCD type 2"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "bi",
+      "type": "tile",
+      "position": {
+        "x": 2000,
+        "y": 650
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "BI dashboards",
+        "sub": "",
+        "icon": "chart",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "c2",
+      "type": "tile",
+      "position": {
+        "x": 1330,
+        "y": 930
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Build features",
+        "sub": "",
+        "icon": "calendar",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Daily"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "g4",
+      "type": "wide",
+      "position": {
+        "x": 1530,
+        "y": 945
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.features",
+        "sub": "Gold · business",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "history": {
+            "picks": [
+              "Time travel"
+            ],
+            "note": "point in time"
+          }
+        }
+      }
+    },
+    {
+      "id": "ml",
+      "type": "tile",
+      "position": {
+        "x": 2000,
+        "y": 930
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Train model",
+        "sub": "",
+        "icon": "beaker",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [],
+            "note": "weekly, to the registry"
+          }
+        }
+      }
+    },
+    {
+      "id": "zb",
+      "type": "zone",
+      "position": {
+        "x": -20,
+        "y": 1220
+      },
+      "width": 1970,
+      "height": 310,
+      "data": {
+        "kind": "zone",
+        "label": "Region B: disaster recovery by tier",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "k2",
+      "type": "tile",
+      "position": {
+        "x": 30,
+        "y": 1290
+      },
+      "data": {
+        "kind": "queue",
+        "label": "events topic (copy)",
+        "sub": "",
+        "icon": "mail",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "delivery": {
+            "picks": [],
+            "note": "async, seconds behind"
+          }
+        }
+      }
+    },
+    {
+      "id": "s3",
+      "type": "tile",
+      "position": {
+        "x": 400,
+        "y": 1290
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Standby stream",
+        "sub": "",
+        "icon": "radio",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [],
+            "note": "off until failover"
+          }
+        }
+      }
+    },
+    {
+      "id": "bk",
+      "type": "wide",
+      "position": {
+        "x": 760,
+        "y": 1305
+      },
+      "data": {
+        "kind": "storage",
+        "label": "Table copies",
+        "sub": "Bronze + gold",
+        "icon": "table",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [
+              "Hourly"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "dr",
+      "type": "note",
+      "position": {
+        "x": 1020,
+        "y": 1270
+      },
+      "width": 890,
+      "height": 180,
+      "data": {
+        "kind": "note",
+        "label": "Hot: RPO seconds, RTO 15 min. Replicated topic and standby stream.\nWarm: RPO 1 h, RTO 4 h. Hourly table copies.\nCold: RPO 24 h, RTO next morning. Rebuild gold from bronze.\nPayments: RPO 0. Reconcile with the payment provider to fill any gap.\nCode, jobs and permissions are redeployed from Git.",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "aspects": {}
+      }
+    },
+    {
+      "id": "reg",
+      "type": "wide",
+      "position": {
+        "x": 770,
+        "y": 165
+      },
+      "data": {
+        "kind": "storage",
+        "label": "Model registry",
+        "sub": "Unity Catalog",
+        "icon": "layers",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "aspects": {
+          "schedule": {
+            "picks": [],
+            "note": "champion version"
+          }
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "ev-k1",
+      "type": "flow",
+      "source": "ev",
+      "target": "k1",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k1-str",
+      "type": "flow",
+      "source": "k1",
+      "target": "str",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "str-mod",
+      "type": "flow",
+      "source": "str",
+      "target": "mod",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "mod-api",
+      "type": "flow",
+      "source": "mod",
+      "target": "api",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "db-i1",
+      "type": "flow",
+      "source": "db",
+      "target": "i1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "fl-i2",
+      "type": "flow",
+      "source": "fl",
+      "target": "i2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "i1-b2",
+      "type": "flow",
+      "source": "i1",
+      "target": "b2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "i2-b3",
+      "type": "flow",
+      "source": "i2",
+      "target": "b3",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "b1-cl",
+      "type": "flow",
+      "source": "b1",
+      "target": "cl",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "b2-cl",
+      "type": "flow",
+      "source": "b2",
+      "target": "cl",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "b3-cl",
+      "type": "flow",
+      "source": "b3",
+      "target": "cl",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "cl-s1",
+      "type": "flow",
+      "source": "cl",
+      "target": "s1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "cl-s2",
+      "type": "flow",
+      "source": "cl",
+      "target": "s2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "s1-w1",
+      "type": "flow",
+      "source": "s1",
+      "target": "w1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "s2-w1",
+      "type": "flow",
+      "source": "s2",
+      "target": "w1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "w1-g1",
+      "type": "flow",
+      "source": "w1",
+      "target": "g1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "g1-ops",
+      "type": "flow",
+      "source": "g1",
+      "target": "ops",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "s2-c1",
+      "type": "flow",
+      "source": "s2",
+      "target": "c1",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "c1-g2",
+      "type": "flow",
+      "source": "c1",
+      "target": "g2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "c1-g3",
+      "type": "flow",
+      "source": "c1",
+      "target": "g3",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "g2-bi",
+      "type": "flow",
+      "source": "g2",
+      "target": "bi",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "g3-bi",
+      "type": "flow",
+      "source": "g3",
+      "target": "bi",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "s1-c2",
+      "type": "flow",
+      "source": "s1",
+      "target": "c2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "s2-c2",
+      "type": "flow",
+      "source": "s2",
+      "target": "c2",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "c2-g4",
+      "type": "flow",
+      "source": "c2",
+      "target": "g4",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "g4-ml",
+      "type": "flow",
+      "source": "g4",
+      "target": "ml",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "k1-b1",
+      "type": "flow",
+      "source": "k1",
+      "target": "b1",
+      "data": {
+        "label": "every 5 min",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "k1-k2",
+      "type": "flow",
+      "source": "k1",
+      "target": "k2",
+      "data": {
+        "label": "replicate",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "k2-s3",
+      "type": "flow",
+      "source": "k2",
+      "target": "s3",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "reg-mod",
+      "type": "flow",
+      "source": "reg",
+      "target": "mod",
+      "data": {
+        "label": "load",
+        "mode": "control"
+      }
+    }
+  ],
+  "aspects": {},
+  "practice": {
+    "prompt": "Generic platform where a few teams need seconds and most need yesterday’s numbers.",
+    "notes": "How to tell it\n1. Each consumer gets the freshness it needs, and pays only for that.\n2. Only the hot path runs all day.\n3. Everything else shares one pipeline: same code, different schedule.\n4. The model is trained in batch, saved in the registry and used in the stream.\n5. DR also has tiers: I protect most what costs most to lose.",
+    "minutes": 45
+  }
+}

@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "id": "sample",
+  "name": "Example: orders lakehouse",
+  "nodes": [
+    {
+      "id": "z1",
+      "position": {
+        "x": 0,
+        "y": 4
+      },
+      "width": 295,
+      "height": 372,
+      "data": {
+        "kind": "zone",
+        "label": "Sources",
+        "sub": "Operational",
+        "tint": "amber",
+        "text": "Orders change status several times. Refunds arrive up to 90 days later."
+      }
+    },
+    {
+      "id": "z2",
+      "position": {
+        "x": 365,
+        "y": -40
+      },
+      "width": 1383,
+      "height": 420,
+      "data": {
+        "kind": "zone",
+        "label": "Lakehouse",
+        "sub": "Databricks",
+        "tint": "blue",
+        "text": "One governed copy, refined in three steps.",
+        "aspects": {
+          "alerting": {
+            "picks": [
+              "Freshness breach",
+              "Page on-call"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "z3",
+      "position": {
+        "x": 1818,
+        "y": 26
+      },
+      "width": 220,
+      "height": 329,
+      "data": {
+        "kind": "zone",
+        "label": "Consumers",
+        "sub": "Serving",
+        "tint": "violet"
+      }
+    },
+    {
+      "id": "db",
+      "position": {
+        "x": 32,
+        "y": 120
+      },
+      "data": {
+        "kind": "source",
+        "label": "shop_db",
+        "sub": "PostgreSQL · 2M orders/day",
+        "icon": "database",
+        "columns": "order_id bigint pk\ncustomer_id bigint fk\nstatus text\nupdated_at timestamp"
+      }
+    },
+    {
+      "id": "ev",
+      "position": {
+        "x": 63,
+        "y": 290
+      },
+      "data": {
+        "kind": "source",
+        "label": "App events",
+        "sub": "Clickstream",
+        "icon": "zap"
+      }
+    },
+    {
+      "id": "kafka",
+      "position": {
+        "x": 397,
+        "y": 98
+      },
+      "data": {
+        "kind": "queue",
+        "label": "orders topic"
+      }
+    },
+    {
+      "id": "cdc",
+      "position": {
+        "x": 397,
+        "y": 249
+      },
+      "data": {
+        "kind": "transform",
+        "label": "CDC connector",
+        "icon": "branch",
+        "aspects": {
+          "delivery": {
+            "picks": [
+              "At least once"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "bronze",
+      "position": {
+        "x": 624,
+        "y": 174
+      },
+      "data": {
+        "kind": "storage",
+        "label": "bronze.orders",
+        "sub": "Delta · raw",
+        "icon": "table",
+        "aspects": {
+          "history": {
+            "picks": [
+              "Append-only log"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "dlt",
+      "position": {
+        "x": 864,
+        "y": 174
+      },
+      "data": {
+        "kind": "transform",
+        "label": "Declarative Pipeline",
+        "icon": "workflow",
+        "aspects": {
+          "late": {
+            "picks": [
+              "Reprocess window"
+            ],
+            "note": "90 days"
+          },
+          "errors": {
+            "picks": [
+              "Retry with backoff"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "dq",
+      "position": {
+        "x": 1054,
+        "y": 174
+      },
+      "data": {
+        "kind": "quality",
+        "label": "Expectations",
+        "icon": "shield",
+        "aspects": {
+          "quality": {
+            "picks": [
+              "Not null",
+              "Unique key"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "silver",
+      "position": {
+        "x": 1244,
+        "y": 174
+      },
+      "data": {
+        "kind": "storage",
+        "label": "silver.orders",
+        "sub": "Delta · cleaned",
+        "icon": "table",
+        "aspects": {
+          "load": {
+            "picks": [
+              "Merge / upsert"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "gold",
+      "position": {
+        "x": 1542,
+        "y": 174
+      },
+      "data": {
+        "kind": "storage",
+        "label": "gold.revenue_daily",
+        "sub": "Delta · business",
+        "icon": "table",
+        "aspects": {
+          "freshness": {
+            "picks": [
+              "< 15 min"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "bi",
+      "position": {
+        "x": 1868,
+        "y": 96
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Finance dashboard",
+        "icon": "chart",
+        "aspects": {
+          "access": {
+            "picks": [
+              "Column masks"
+            ],
+            "note": ""
+          }
+        }
+      }
+    },
+    {
+      "id": "ops",
+      "position": {
+        "x": 1868,
+        "y": 247
+      },
+      "data": {
+        "kind": "consumer",
+        "label": "Operations view",
+        "icon": "gauge"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "db-cdc",
+      "source": "db",
+      "target": "cdc",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "ev-kafka",
+      "source": "ev",
+      "target": "kafka",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "cdc-bronze",
+      "source": "cdc",
+      "target": "bronze",
+      "data": {
+        "label": "CDC",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "kafka-bronze",
+      "source": "kafka",
+      "target": "bronze",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    },
+    {
+      "id": "bronze-dlt",
+      "source": "bronze",
+      "target": "dlt",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "dlt-dq",
+      "source": "dlt",
+      "target": "dq",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "dq-silver",
+      "source": "dq",
+      "target": "silver",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "silver-gold",
+      "source": "silver",
+      "target": "gold",
+      "data": {
+        "label": "hourly",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "gold-bi",
+      "source": "gold",
+      "target": "bi",
+      "data": {
+        "label": "",
+        "mode": "batch"
+      }
+    },
+    {
+      "id": "silver-ops",
+      "source": "silver",
+      "target": "ops",
+      "data": {
+        "label": "",
+        "mode": "stream"
+      }
+    }
+  ],
+  "aspects": {},
+  "practice": {
+    "prompt": "",
+    "notes": "",
+    "minutes": 45
+  }
+}

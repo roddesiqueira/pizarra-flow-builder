@@ -1,0 +1,426 @@
+import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { AspectIcon, ICON_CHOICES, KindIcon, ShapeIcon } from './icons'
+import { LINES } from './Appearance'
+import {
+  ASPECT_BY_ID, type AspectDef, type Aspects, ASPECTS, aspectSummary, type BoardEdge, type BoardNode, type FlowMode, TINTS,
+  CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, pickedColour, type Tint,
+} from './model'
+import { SHAPE_NAME } from './shapes'
+import { useBoard } from './store'
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function IconField({ node }: { node: BoardNode }) {
+  const { patchNode } = useBoard.getState()
+  const { kind, icon } = node.data
+  return (
+    <details className="icon-field">
+      <summary>
+        <KindIcon kind={kind} icon={icon} size={18} />
+        <span>Icon</span>
+        <ChevronDown size={14} className="chevron" aria-hidden />
+      </summary>
+      <div className="icon-grid" role="group" aria-label="Icon">
+        <button type="button" title="Default" aria-label="Default" aria-pressed={!icon} onClick={() => patchNode(node.id, { icon: '' })}>
+          <KindIcon kind={kind} size={18} />
+        </button>
+        {ICON_CHOICES.map(([name, label]) => (
+          <button
+            key={name}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-pressed={icon === name}
+            onClick={() => patchNode(node.id, { icon: name })}
+          >
+            <KindIcon kind={kind} icon={name} size={18} />
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+/** How a component is drawn. Changing it keeps all that is written in it. */
+function ShapeField({ nodes }: { nodes: BoardNode[] }) {
+  const cards = nodes.filter((n) => canReshape(n.data))
+  if (!cards.length) return null
+  return (
+    <div className="field" role="group" aria-label="Shape">
+      <span>Shape</span>
+      <div className="segmented is-shapes">
+        {CARD_SHAPES.map((s) => (
+          <button key={s} type="button" title={SHAPE_NAME[s]} aria-pressed={cards.every((n) => n.type === s)} onClick={() => useBoard.getState().setShape(cards.map((n) => n.id), s)}>
+            <ShapeIcon shape={s} size={14} /> <span>{SHAPE_NAME[s]}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function ColourField({ nodes }: { nodes: BoardNode[] }) {
+  const { setColour, setLook } = useBoard.getState()
+  const colours = useBoard((s) => s.look.colours)
+  const cards = nodes.filter((n) => hasAutoColour(n.data))
+  const all = (colour: Tint | '', of = nodes) => of.every((n) => pickedColour(n.data) === colour)
+  const pick = (colour: Tint | '') => setColour(nodes.map((n) => n.id), colour)
+  return (
+    <div className="field" role="group" aria-label="Colour">
+      <span>Colour</span>
+      <div className="tints">
+        {cards.length > 0 && (
+          <button
+            type="button"
+            className={`auto ${nodes.length === 1 ? colourOf({ ...nodes[0]!.data, colour: '' }) : ''}`}
+            title="The colour of its type"
+            aria-pressed={all('', cards)}
+            onClick={() => pick('')}
+          >
+            Auto
+          </button>
+        )}
+        {TINTS.map((t) => (
+          <button key={t} type="button" className={`tint-${t}`} title={t} aria-label={t} aria-pressed={all(t)} onClick={() => pick(t)} />
+        ))}
+      </div>
+      {colours !== 'kind' && (
+        <p className="hint">
+          {colours === 'grey' ? 'The board is drawn in grey.' : 'The board shows only the layers.'}{' '}
+          <button type="button" className="link" onClick={(e) => { keepFocus(e); setLook({ colours: 'kind' }) }}>Show colours</button>
+        </p>
+      )}
+    </div>
+  )
+}
+
+function NodeFields({ node }: { node: BoardNode }) {
+  const { patchNode, toggleZonesCarry } = useBoard.getState()
+  const zonesCarry = useBoard((s) => s.zonesCarry)
+  const { data, id } = node
+  const { kind } = data
+  const isText = kind === 'zone' || kind === 'note'
+  // It stays so when its last line break goes, or the field would lose the keyboard while writing.
+  const hadLines = useRef(false)
+  hadLines.current ||= data.label.includes('\n')
+  // Something that was a table may still have its columns.
+  const hadColumns = useRef(false)
+  hadColumns.current ||= !!data.columns
+  return (
+    <div className="fields">
+      <ShapeField nodes={[node]} />
+      <Field label={kind === 'note' ? 'Text' : kind === 'zone' ? 'Title' : 'Name'}>
+        {kind === 'note' || node.type === 'box' || hadLines.current ? (
+          <textarea rows={3} value={data.label} onChange={(e) => patchNode(id, { label: e.target.value }, 'label')} />
+        ) : (
+          <input value={data.label} onChange={(e) => patchNode(id, { label: e.target.value }, 'label')} />
+        )}
+      </Field>
+      {kind !== 'note' && (
+        <Field label={kind === 'zone' ? 'Tag' : 'Detail'}>
+          <input
+            value={data.sub}
+            placeholder={kind === 'zone' ? 'Zone' : 'e.g. technology, volume, owner'}
+            onChange={(e) => patchNode(id, { sub: e.target.value }, 'sub')}
+          />
+        </Field>
+      )}
+      {kind !== 'note' && (
+        <Field label="Description">
+          <textarea className="grows" rows={3} value={data.text} onChange={(e) => patchNode(id, { text: e.target.value }, 'text')} />
+        </Field>
+      )}
+      {!isText && <IconField node={node} />}
+      {(data.sub || data.text) && kind !== 'note' && !(kind === 'zone' && !data.text) && <Hidden of="details" />}
+      {kind === 'zone' && (
+        <label className="check">
+          <input type="checkbox" checked={zonesCarry} onChange={toggleZonesCarry} />
+          <span>
+            Move what is inside together with the zone
+            <small>Applies to every zone.</small>
+          </span>
+        </label>
+      )}
+      {(kind === 'source' || kind === 'storage' || hadColumns.current) && (
+        <Field label="Columns, one per line">
+          <textarea
+            className="mono"
+            rows={4}
+            spellCheck={false}
+            value={data.columns}
+            placeholder={'order_id bigint pk\ncustomer_id bigint fk\nupdated_at timestamp'}
+            onChange={(e) => patchNode(id, { columns: e.target.value }, 'columns')}
+          />
+        </Field>
+      )}
+      {data.columns && <Hidden of="columns" />}
+      <ColourField nodes={[node]} />
+    </div>
+  )
+}
+
+const MODES: { id: FlowMode; label: string }[] = [
+  { id: 'batch', label: 'Batch' },
+  { id: 'stream', label: 'Stream' },
+  { id: 'control', label: 'Control' },
+]
+
+/** The type and the line of one arrow or of several. With several that differ, nothing is marked until one is picked. */
+function ArrowFields({ edges, among = false }: { edges: BoardEdge[]; among?: boolean }) {
+  const { patchEdges } = useBoard.getState()
+  const ids = edges.map((e) => e.id)
+  // Selected along with components, it has to be said what this is about.
+  const of = among ? ` (${edges.length} arrow${edges.length === 1 ? '' : 's'})` : ''
+  return (
+    <>
+      <div className="field" role="group" aria-label="Type of flow">
+        <span>Type of flow{of}</span>
+        <div className="segmented">
+          {MODES.map((m) => (
+            <button key={m.id} type="button" aria-pressed={edges.every((e) => (e.data?.mode ?? 'batch') === m.id)} onClick={() => patchEdges(ids, { mode: m.id })}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="field" role="group" aria-label="Line">
+        <span>Line{of}</span>
+        <div className="segmented">
+          {LINES.map((l) => (
+            <button key={l.id} type="button" aria-pressed={edges.every((e) => (e.data?.line ?? 'elbow') === l.id)} onClick={() => patchEdges(ids, { line: l.id })}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function EdgeFields({ edge }: { edge: BoardEdge }) {
+  const { patchEdge, setLines, turnEdge } = useBoard.getState()
+  const turns = useBoard((s) => canTurn(edge, s.edges))
+  const line = edge.data?.line ?? 'elbow'
+  const mixed = useBoard((s) => s.edges.some((e) => e.data?.line !== line))
+  return (
+    <div className="fields">
+      <Field label="Label">
+        <input
+          value={edge.data?.label ?? ''}
+          placeholder="e.g. 80k events/s"
+          onChange={(e) => patchEdge(edge.id, { label: e.target.value }, 'label')}
+        />
+      </Field>
+      <button
+        type="button"
+        className="turn"
+        disabled={!turns}
+        title={turns ? undefined : 'There is already an arrow the other way'}
+        onClick={() => turnEdge(edge.id)}
+      >
+        <ArrowLeftRight size={14} aria-hidden /> Reverse direction
+      </button>
+      <ArrowFields edges={[edge]} />
+      {mixed && (
+        <button type="button" className="all-lines" onClick={() => setLines(line)}>
+          {line === 'elbow' ? 'Use right angles for all arrows' : 'Make all arrows curved'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function AspectRow({ def, target, aspects }: { def: AspectDef; target: string | null; aspects: Aspects }) {
+  const open = useBoard((s) => s.openAspect === def.id)
+  const { setOpenAspect, setAspect } = useBoard.getState()
+  const value = aspects[def.id] ?? { picks: [], note: '' }
+  const summary = aspectSummary(aspects[def.id])
+  const custom = value.picks.filter((p) => !def.options.includes(p))
+  return (
+    <li className={`aspect ${open ? 'is-open' : ''} ${summary ? 'is-set' : ''}`}>
+      <button type="button" className="aspect-head" aria-expanded={open} onClick={() => setOpenAspect(open ? null : def.id)}>
+        <span className="aspect-icon">
+          <AspectIcon id={def.id} size={16} />
+        </span>
+        <span className="aspect-name">
+          {def.label}
+          {summary && !open && <em>{summary}</em>}
+        </span>
+        <ChevronDown size={14} className="chevron" aria-hidden />
+      </button>
+      {open && (
+        <div className="aspect-body">
+          <p>{def.question}</p>
+          <div className="chips">
+            {[...def.options, ...custom].map((o) => {
+              const on = value.picks.includes(o)
+              return (
+                <button
+                  key={o}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setAspect(target, def.id, {
+                      ...value,
+                      picks: on ? value.picks.filter((p) => p !== o) : [...value.picks, o],
+                    })
+                  }
+                >
+                  {o}
+                </button>
+              )
+            })}
+          </div>
+          <input
+            value={value.note}
+            aria-label={`${def.label}: your own words`}
+            placeholder="In your own words"
+            onChange={(e) => setAspect(target, def.id, { ...value, note: e.target.value }, 'note')}
+          />
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** For a button that goes away when pressed: the keyboard stays in the panel. */
+const keepFocus = (e: { currentTarget: Element }) => e.currentTarget.closest<HTMLElement>('.inspector')?.focus({ preventScroll: true })
+
+/** Said next to a field whose content the board is not showing. */
+function Hidden({ of }: { of: 'decisions' | 'columns' | 'details' }) {
+  if (useBoard((s) => s.look[of])) return null
+  return (
+    <p className="hint">
+      Hidden on the board.{' '}
+      <button type="button" className="link" onClick={(e) => { keepFocus(e); useBoard.getState().setLook({ [of]: true }) }}>
+        Show {of}
+      </button>
+    </p>
+  )
+}
+
+/** Boards from before could decide things for the whole design. A zone does that now, and it is drawn. */
+function Leftover() {
+  const aspects = useBoard((s) => s.aspects)
+  // One that is emptied stays until something is selected: it may be about to get another answer.
+  const [listed] = useState(() => new Set(ASPECTS.filter((a) => aspects[a.id]).map((a) => a.id)))
+  const shown = ASPECTS.filter((a) => aspects[a.id] || listed.has(a.id))
+  if (!shown.length) return null
+  return (
+    <section className="aspects">
+      <h3>From an older version</h3>
+      <p className="hint">These decisions belong to the whole design and are not drawn. Write them on a zone to see them on the board.</p>
+      <ul>
+        {shown.map((a) => (
+          <AspectRow key={a.id} def={a} target={null} aspects={aspects} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function LineUp({ selected }: { selected: number }) {
+  const { align } = useBoard.getState()
+  return (
+    <div className="field" role="group" aria-label="Line up">
+      <span>Line up</span>
+      <div className="chips">
+        <button type="button" onClick={() => align('row')}>
+          <AlignVerticalJustifyCenter size={13} /> Row
+        </button>
+        <button type="button" onClick={() => align('column')}>
+          <AlignHorizontalJustifyCenter size={13} /> Column
+        </button>
+        <button type="button" disabled={selected < 3} onClick={() => align('spread')}>
+          <AlignHorizontalSpaceAround size={13} /> Even gaps
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function Inspector() {
+  const nodes = useBoard((s) => s.nodes)
+  const edges = useBoard((s) => s.edges)
+  const boardId = useBoard((s) => s.boardId)
+  const picked = nodes.filter((n) => n.selected)
+  const pickedEdges = edges.filter((e) => e.selected)
+  const node = picked.length === 1 && pickedEdges.length === 0 ? picked[0]! : null
+  const edge = picked.length === 0 && pickedEdges.length === 1 ? pickedEdges[0]! : null
+  const count = picked.length + pickedEdges.length
+  const asked = useBoard((s) => s.asked)
+  const { setAsked } = useBoard.getState()
+  useEffect(() => {
+    if (count) setAsked(null)
+  }, [count, setAsked])
+
+  const own = node && node.data.kind !== 'note' ? node : edge
+  const nameOf = (id: string) => nodes.find((n) => n.id === id)?.data.label || 'Unnamed'
+
+  let kicker = 'Nothing selected'
+  let title = 'Settings'
+  if (node) {
+    kicker = node.data.kind
+    title = node.data.label.split('\n')[0] || 'Unnamed'
+  } else if (edge) {
+    kicker = 'Connection'
+    title = `${nameOf(edge.source)} → ${nameOf(edge.target)}`
+  } else if (count > 1) {
+    kicker = 'Selection'
+    title = picked.length ? `${count} items` : `${count} arrows`
+  }
+
+  return (
+    <aside className="inspector" aria-label="Details" tabIndex={-1}>
+      <header>
+        <span>{kicker}</span>
+        <h2>{title}</h2>
+      </header>
+      <div className="scroll">
+        {node && <NodeFields key={node.id} node={node} />}
+        {!node && picked.length > 0 && (
+          <div className="fields">
+            <ShapeField nodes={picked} />
+            <ColourField nodes={picked} />
+            {picked.length > 1 && <LineUp selected={picked.length} />}
+            {pickedEdges.length > 0 && <ArrowFields edges={pickedEdges} among />}
+          </div>
+        )}
+        {!picked.length && pickedEdges.length > 1 && (
+          <div className="fields">
+            <ArrowFields edges={pickedEdges} />
+          </div>
+        )}
+        {edge && <EdgeFields key={edge.id} edge={edge} />}
+        {own && (
+          <section className="aspects">
+            <h3>Decisions</h3>
+            <p className="hint">
+              {own === edge ? 'For this arrow.' : own.type === 'zone' ? 'For everything inside this zone.' : 'For this component.'}
+            </p>
+            <Hidden of="decisions" />
+            <ul>
+              {ASPECTS.map((a) => <AspectRow key={a.id} def={a} target={own.id} aspects={own.data?.aspects ?? {}} />)}
+            </ul>
+          </section>
+        )}
+        {count === 0 && (
+          <>
+            <p className="hint pick">
+              Select a component, an arrow or a zone to {asked ? <>write down <strong>{ASPECT_BY_ID[asked].label}</strong></> : 'see its own settings and decisions'}.
+            </p>
+            <Leftover key={boardId} />
+          </>
+        )}
+      </div>
+    </aside>
+  )
+}
