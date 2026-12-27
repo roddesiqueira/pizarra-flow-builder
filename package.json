@@ -1,6 +1,7 @@
 {
   "name": "pizarra-flow-builder",
   "description": "A whiteboard for designing data pipelines, in your browser",
+  "license": "MIT",
   "private": true,
   "version": "0.1.0",
   "type": "module",

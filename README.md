@@ -69,3 +69,8 @@ To add components or decision options, edit the lists in `src/model.ts`.
 
 Built with [React Flow](https://reactflow.dev). Third-party material is listed in [NOTICE.md](NOTICE.md). Not affiliated
 with Databricks.
+
+## License
+
+[MIT](LICENSE). It does not cover the Databricks icons in `src/databricks-icons.ts`, or the Databricks name and logo:
+see [NOTICE.md](NOTICE.md).

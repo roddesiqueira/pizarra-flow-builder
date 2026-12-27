@@ -52,3 +52,8 @@ exporta a JSON los que quieras conservar.
 | `src/prompts.ts` | Enunciados de práctica |
 
 Para añadir piezas u opciones basta con editar las listas de `src/model.ts`.
+
+## Licencia
+
+[MIT](LICENSE). No cubre los iconos de Databricks de `src/databricks-icons.ts`, ni su nombre y logo: ver
+[NOTICE.md](NOTICE.md).
