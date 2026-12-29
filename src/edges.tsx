@@ -96,6 +96,7 @@ function FlowEdge(p: EdgeProps<BoardEdge>) {
         <EdgeLabelRenderer>
           <div
             className={`edge-label nopan ${lit && !lit.edges.has(p.id) ? 'is-dim' : ''}`}
+            data-edge={p.id}
             style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
           >
             {(label || editing) && (

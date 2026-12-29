@@ -14,6 +14,7 @@ import {
   type BoardEdge,
   type BoardNode,
   canTurn,
+  arrives,
   cleanAspects,
   contentOf,
   canReshape,
@@ -24,6 +25,7 @@ import {
   endsOf,
   facing,
   hasAspect,
+  leaves,
   type Look,
   type Naming,
   hasAutoColour,
@@ -89,6 +91,8 @@ type State = {
 
   addNode: (node: BoardNode, connect?: { from: string; as: 'source' | 'target'; side?: string | null }) => void
   connect: (c: Connection) => void
+  /** Puts a new component in the middle of an arrow: what went from A to B now goes from A to it, and from it to B. */
+  splitEdge: (edgeId: string, node: BoardNode) => boolean
   reconnect: (edgeId: string, c: Connection) => void
   patchNode: (id: string, patch: Partial<NodeData>, tag?: string) => void
   /** The same component drawn another way: nothing written in it is lost. */
@@ -505,6 +509,30 @@ export const useBoard = create<State>((set, get) => {
           editing: node.id,
         }
       })
+    },
+    splitEdge: (edgeId, node) => {
+      const { nodes, edges } = get()
+      const edge = edges.find((e) => e.id === edgeId)
+      if (!edge || node.type === 'zone' || node.type === 'note') return false
+      const across = (side: unknown) => (side === 'left' ? 'right' : facing(side))
+      // Between two that stand in a row it joins the row, instead of bending the arrow where it was let go of.
+      const [from, to] = [edge.source, edge.target].map((id) => nodes.find((n) => n.id === id))
+      const level = (n: BoardNode) => n.position.y + portY(n, rectOf(n).height)
+      const flat = ['left', 'right'].includes(leaves(edge.sourceHandle)) && ['left', 'right'].includes(arrives(edge.targetHandle))
+      const inRow = from && to && flat && Math.abs(level(from) - level(to)) < 24
+      const placed = inRow ? { ...node, position: { x: node.position.x, y: Math.round(level(from) - portY(node, rectOf(node).height)) } } : node
+      get().commit()
+      const first = { ...edge, target: placed.id, targetHandle: across(leaves(edge.sourceHandle)), selected: false }
+      const second: BoardEdge = {
+        ...newEdge({ source: placed.id, target: edge.target, sourceHandle: across(arrives(edge.targetHandle)), targetHandle: edge.targetHandle }, edge.data?.line),
+        data: { label: '', mode: edge.data?.mode ?? 'batch', line: edge.data?.line ?? 'elbow', aspects: {} },
+      }
+      set((s) => ({
+        nodes: [...deselect(s.nodes), { ...placed, selected: true }],
+        edges: [...deselect(s.edges).map((e) => (e.id === edgeId ? first : e)), second],
+        editing: placed.id,
+      }))
+      return true
     },
     connect: (c) => {
       const ends = endsOf(c)

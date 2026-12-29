@@ -1963,3 +1963,59 @@ describe('the table of the next layer', () => {
     flushSave()
   })
 })
+
+describe('a component let go of on an arrow', () => {
+  const draw = () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 600, 0))
+    s().connect({ source: 'a', target: 'b', sourceHandle: 'right', targetHandle: 'left' })
+    const id = s().edges[0]!.id
+    s().patchEdge(id, { label: 'orders', mode: 'stream', line: 'curved' })
+    s().setAspect(id, 'delivery', { picks: ['At least once'], note: '' })
+    return id
+  }
+
+  it('goes in the middle of it, and the arrow goes through it', () => {
+    const id = draw()
+    expect(s().splitEdge(id, at('transform', 't', 250, 90))).toBe(true)
+    const [first, second] = s().edges
+    expect(s().edges).toHaveLength(2)
+    // The half that comes from where it came keeps what it said.
+    expect(first).toMatchObject({ id, source: 'a', target: 't', sourceHandle: 'right', targetHandle: 'left' })
+    expect(first!.data).toMatchObject({ label: 'orders', mode: 'stream', line: 'curved', aspects: { delivery: { picks: ['At least once'], note: '' } } })
+    expect(second).toMatchObject({ source: 't', target: 'b', sourceHandle: 'right', targetHandle: 'left' })
+    expect(second!.data).toEqual({ label: '', mode: 'stream', line: 'curved', aspects: {} })
+    // In the row of the two it stands between, with its name open.
+    const t = s().nodes.find((n) => n.id === 't')!
+    expect(t.position).toEqual({ x: 250, y: 0 })
+    expect(t.selected).toBe(true)
+    expect(s().editing).toBe('t')
+    s().undo()
+    expect(s().nodes.map((n) => n.id)).toEqual(['a', 'b'])
+    expect(s().edges).toHaveLength(1)
+    expect(s().edges[0]).toMatchObject({ id, source: 'a', target: 'b', targetHandle: 'left' })
+    flushSave()
+  })
+
+  it('stays where it was let go of when the two are not in a row, and follows an upright arrow', () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 0, 400))
+    s().connect({ source: 'a', target: 'b', sourceHandle: 'bottom', targetHandle: 'top' })
+    s().splitEdge(s().edges[0]!.id, at('transform', 't', 30, 200))
+    expect(s().nodes.find((n) => n.id === 't')!.position).toEqual({ x: 30, y: 200 })
+    expect(s().edges[0]).toMatchObject({ source: 'a', target: 't', sourceHandle: 'bottom', targetHandle: 'top' })
+    expect(s().edges[1]).toMatchObject({ source: 't', target: 'b', sourceHandle: 'bottom', targetHandle: 'top' })
+    flushSave()
+  })
+
+  it('is not for zones or notes, nor for an arrow that is gone', () => {
+    const id = draw()
+    const steps = s().past.length
+    expect(s().splitEdge(id, at('zone', 'z', 0, 0))).toBe(false)
+    expect(s().splitEdge(id, at('note', 'n', 0, 0))).toBe(false)
+    expect(s().splitEdge('gone', at('transform', 't', 0, 0))).toBe(false)
+    expect(s().past.length).toBe(steps)
+    expect(s().edges).toHaveLength(1)
+    flushSave()
+  })
+})

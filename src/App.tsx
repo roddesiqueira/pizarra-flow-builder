@@ -40,6 +40,7 @@ export const SHORTCUTS: [string, string][] = [
   ['1 – 6', 'Source, Transform, Storage, Quality, Consumer, Queue'],
   ['R', 'Replace the selected component with another. It keeps its arrows'],
   ['Drop a component on another', 'Replace it, or add the new one separately'],
+  ['Drop a component on an arrow', 'Put it in the middle: the arrow goes through it'],
   ['L', 'Add the table of the next layer after a bronze or a silver one, named after it'],
   ['Enter or double-click', 'Rename the selected item'],
   ['Enter in a description or a note', 'New line. Esc, ⌘Enter or a click outside keep the text'],
@@ -110,7 +111,6 @@ function Workspace() {
     [trace, origin?.id, background],
   )
   const lit = inZone ?? onTrace
-  const drawnEdges = useMemo(() => dim(edges, lit?.edges), [edges, lit])
   const canvas = useRef<HTMLDivElement>(null)
   // On a small screen the panels lie over the board, so they start closed.
   const [left, setLeft] = useState(() => !isSmall())
@@ -121,6 +121,12 @@ function Workspace() {
   const [quick, setQuick] = useState<QuickAddAt | null>(null)
   /** The component under what is being dragged, and then the question about it. */
   const [over, setOver] = useState<string | null>(null)
+  /** The arrow under what is being dragged: let go of there, it goes in the middle of it. */
+  const [overEdge, setOverEdge] = useState<string | null>(null)
+  const drawnEdges = useMemo(() => {
+    const drawn = dim(edges, lit?.edges)
+    return overEdge ? drawn.map((e) => (e.id === overEdge ? { ...e, className: 'is-drop' } : e)) : drawn
+  }, [edges, lit, overEdge])
   const [question, setQuestion] = useState<Asked | null>(null)
   const asked = question && nodes.some((n) => n.id === question.id) ? question : null
   const target = asked?.id ?? over
@@ -196,6 +202,7 @@ function Workspace() {
     const onEnd = () => {
       dragging.item = null
       setOver(null)
+      setOverEdge(null)
     }
     window.addEventListener('dragend', onEnd)
     return () => window.removeEventListener('dragend', onEnd)
@@ -217,6 +224,12 @@ function Workspace() {
     const node = id && item ? useBoard.getState().nodes.find((n) => n.id === id) : undefined
     return node && item && differs(node.data, item) ? node.id : null
   }
+  /** The arrow an item would go in the middle of. Zones and notes are not part of a flow. */
+  const edgeAt = (el: EventTarget, item: CatalogItem | null) => {
+    if (!(el instanceof Element) || !item || item.kind === 'zone' || item.kind === 'note') return null
+    const id = el.closest<SVGElement>('.react-flow__edge')?.dataset.id ?? el.closest<HTMLElement>('.edge-label')?.dataset.edge
+    return id && useBoard.getState().edges.some((e) => e.id === id) ? id : null
+  }
   const ask = (id: string, item: CatalogItem, drop: { x: number; y: number }) => {
     const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)!.getBoundingClientRect()
     setQuestion({ id, item, drop, node, canvas: canvas.current!.getBoundingClientRect() })
@@ -234,7 +247,7 @@ function Workspace() {
   }
 
   /** Drops the item centred on a point of the screen, stepping aside if something is already there. */
-  const addAt = (item: CatalogItem, screen: { x: number; y: number }, link?: QuickAddAt['connect'], avoid = false) => {
+  const addAt = (item: CatalogItem, screen: { x: number; y: number }, link?: QuickAddAt['connect'], avoid = false, onto?: string | null) => {
     const p = flow.screenToFlowPosition(screen)
     const shape = SHAPE[item.kind]
     const size = DEFAULT_SIZE[shape]
@@ -275,7 +288,8 @@ function Workspace() {
         position.y += 32
       }
     }
-    store.addNode(createNode(item, { x: Math.round(position.x), y: Math.round(position.y) }), link)
+    const node = createNode(item, { x: Math.round(position.x), y: Math.round(position.y) })
+    if (!onto || !store.splitEdge(onto, node)) store.addNode(node, link)
     // Looking for a free place can end out of view.
     if (avoid) reveal()
   }
@@ -626,14 +640,22 @@ function Workspace() {
             if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'copy'
-            setOver(targetAt(e.target, dragging.item))
+            const node = targetAt(e.target, dragging.item)
+            setOver(node)
+            setOverEdge(node ? null : edgeAt(e.target, dragging.item))
           }}
           onDragEnter={(e) => {
             // Letting go over the menu cancels.
-            if (e.target instanceof Element && e.target.closest('.pipeline-menu')) setOver(null)
+            if (e.target instanceof Element && e.target.closest('.pipeline-menu')) {
+              setOver(null)
+              setOverEdge(null)
+            }
           }}
           onDragLeave={(e) => {
-            if (!(e.relatedTarget instanceof globalThis.Node && e.currentTarget.contains(e.relatedTarget))) setOver(null)
+            if (!(e.relatedTarget instanceof globalThis.Node && e.currentTarget.contains(e.relatedTarget))) {
+              setOver(null)
+              setOverEdge(null)
+            }
           }}
           onDrop={(e) => {
             const raw = e.dataTransfer.getData(DRAG_TYPE)
@@ -642,8 +664,11 @@ function Workspace() {
             const item = JSON.parse(raw) as CatalogItem
             const drop = { x: e.clientX, y: e.clientY }
             const id = targetAt(e.target, item)
+            const edge = id ? null : edgeAt(e.target, item)
             setOver(null)
+            setOverEdge(null)
             if (id) ask(id, item, drop)
+            else if (edge) addAt(item, drop, undefined, false, edge)
             // Over one just like it there is nothing to replace, but it must not cover it either.
             else addAt(item, drop, undefined, canReplace(item) && e.target instanceof Element && !!e.target.closest('.react-flow__node:not(.react-flow__node-zone)'))
           }}

@@ -450,6 +450,8 @@ export const ES: Record<string, string> = {
   'Select everything': 'Selecciona todo',
   'Copy, cut and paste, also between boards and browser tabs': 'Copiar, cortar y pegar, también entre tableros y pestañas del navegador',
   'Undo and redo': 'Deshacer y rehacer',
+  'Drop a component on an arrow': 'Soltar una pieza sobre una flecha',
+  'Put it in the middle: the arrow goes through it': 'Queda en medio: la flecha pasa por ella',
   'Copy the decisions of one piece and paste them on the selected ones': 'Copia las decisiones de una pieza y las pega en las seleccionadas',
 
   /* ---------- decisions ---------- */

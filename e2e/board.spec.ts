@@ -170,3 +170,93 @@ test.describe('on a phone', () => {
     await expect(page.locator('.inspector')).toBeVisible()
   })
 })
+
+/** A component by its name in the catalogue, with the name it is given. */
+async function addNamed(page: Page, search: string, name?: string) {
+  await page.keyboard.press('/')
+  await page.getByPlaceholder('Add…').fill(search)
+  await page.keyboard.press('Enter')
+  const field = page.locator('.react-flow__node input.inline-field')
+  await expect(field).toBeFocused()
+  if (name) await field.fill(name)
+  await page.keyboard.press(name ? 'Enter' : 'Escape')
+  await expect(field).toHaveCount(0)
+}
+
+test('adds the silver and the gold table after a bronze one, named after it', async ({ page }) => {
+  await addNamed(page, 'bronze', 'orders_raw')
+  await expect(page.getByRole('button', { name: 'Add its Silver table' }).first()).toBeVisible()
+  await page.keyboard.press('l')
+  const name = page.locator('.react-flow__node input.inline-field')
+  // Its name is open, to be written over.
+  await expect(name).toHaveValue('orders_curated')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('l')
+  await expect(name).toHaveValue('orders_serve')
+  await page.keyboard.press('Escape')
+  await expect(nodes(page)).toHaveCount(3)
+  await expect(arrows(page)).toHaveCount(2)
+  await expect(nodes(page).nth(2)).toContainText('Gold')
+  // Gold is the last one.
+  await expect(page.getByRole('button', { name: /^Add its/ })).toHaveCount(0)
+
+  // Another ending, for every table of this board.
+  await nodes(page).nth(1).click()
+  await page.getByLabel('How the names of Gold tables end').fill('_mart')
+  await page.locator('.inspector').getByRole('button', { name: 'Add its Gold table' }).click()
+  await expect(name).toHaveValue('orders_mart')
+})
+
+test('suggests the usual decisions, and copies them to another table', async ({ page }) => {
+  await addNamed(page, 'bronze', 'orders_raw')
+  const suggested = page.getByRole('group', { name: 'Suggested' })
+  await expect(suggested).toContainText('Usual for a bronze table.')
+  await suggested.getByRole('button', { name: 'Load strategy: Append' }).click()
+  await expect(suggested.getByRole('button')).toHaveCount(4)
+  await suggested.getByRole('button', { name: 'Add all' }).click()
+  await expect(suggested).toHaveCount(0)
+  await expect(page.locator('.inspector .aspect.is-set')).toHaveCount(3)
+
+  await page.getByRole('button', { name: 'Copy the decisions' }).click()
+  await addNamed(page, 'bronze', 'customers_raw')
+  await expect(page.locator('.inspector .aspect.is-set')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Paste the copied decisions' }).click()
+  await expect(page.locator('.inspector .aspect.is-set')).toHaveCount(3)
+  await expect(page.locator('.inspector .aspect.is-set').filter({ hasText: 'Audit columns' })).toContainText('_ingested_at, _source_file')
+})
+
+test('puts a component in the middle of an arrow it is dropped on', async ({ page }) => {
+  await add(page, '1')
+  const port = nodes(page).first().locator('.react-flow__handle-right')
+  const from = (await port.boundingBox())!
+  await nodes(page).first().hover()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 230, from.y, { steps: 8 })
+  await page.mouse.up()
+  await page.getByPlaceholder('Connect to…').fill('silver')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(arrows(page)).toHaveCount(1)
+
+  // A point of the arrow itself, on the screen.
+  const at = await arrows(page).first().locator('path.react-flow__edge-path').evaluate((el) => {
+    const path = el as SVGPathElement
+    const p = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!)
+    return { x: p.x, y: p.y }
+  })
+  await page.locator('[title="Add Transform"]').first().hover()
+  await page.mouse.down()
+  await page.mouse.move(at.x - 20, at.y - 20, { steps: 5 })
+  await page.mouse.move(at.x, at.y, { steps: 5 })
+  await expect(page.locator('.react-flow__edge.is-drop')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(nodes(page)).toHaveCount(3)
+  await expect(arrows(page)).toHaveCount(2)
+  await expect(page.locator('.react-flow__edge.is-drop')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  // One step back takes it out and leaves the arrow as it was.
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(nodes(page)).toHaveCount(2)
+  await expect(arrows(page)).toHaveCount(1)
+})
