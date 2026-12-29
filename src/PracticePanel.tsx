@@ -1,8 +1,9 @@
 import { useReactFlow } from '@xyflow/react'
 import { ChevronDown, ChevronUp, Circle, CircleCheck, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { CHECK_GROUPS } from './document'
 import { PROMPTS } from './prompts'
-import { type CheckGroup, reviewBoard } from './review'
+import { reviewBoard } from './review'
 import { Splitter } from './Splitter'
 import { useBoard } from './store'
 import { VolumeTab } from './VolumeTab'
@@ -87,12 +88,6 @@ function NotesTab() {
   )
 }
 
-const GROUPS: { id: CheckGroup; title: string; hint?: string }[] = [
-  { id: 'shape', title: 'Shape of the design' },
-  { id: 'each', title: 'Decisions, piece by piece', hint: 'On the piece, on its arrows, or on a zone around it.' },
-  { id: 'once', title: 'At least once', hint: 'On any piece, arrow or zone.' },
-  { id: 'extra', title: 'Bring up if it fits', hint: 'Not every case needs them.' },
-]
 
 function ChecklistTab({ onDecision }: { onDecision: () => void }) {
   const nodes = useBoard((s) => s.nodes)
@@ -103,7 +98,7 @@ function ChecklistTab({ onDecision }: { onDecision: () => void }) {
   const { fitView } = useReactFlow()
   return (
     <div className="checklist">
-      {GROUPS.map((g) => ({ ...g, items: checks.filter((c) => c.group === g.id) })).map((g) => (
+      {CHECK_GROUPS.map((g) => ({ ...g, items: checks.filter((c) => c.group === g.id) })).map((g) => (
         <section key={g.id}>
           <h3>
             {g.title}{' '}

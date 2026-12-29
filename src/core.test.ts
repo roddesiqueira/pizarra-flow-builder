@@ -1,6 +1,7 @@
 import { NodeChangeset, type Position } from '@xyflow/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EXAMPLES } from './examples'
+import { boardMarkdown } from './document'
 import { elbowAround, elbowPoints, type Rect } from './elbow'
 import { ICON_CHOICES, NAMED } from './icons'
 import { arrange } from './layout'
@@ -201,6 +202,62 @@ describe('a backup', () => {
     expect(() => s().importBoard(file)).toThrow('Only 1 of 2')
     spy.mockRestore()
     expect(s().boards.filter((b) => b.count).length).toBe(1)
+  })
+})
+
+describe('the design as a document', () => {
+  const design = () => {
+    const zone = { ...at('zone', 'Lake_house', 0, 0, { width: 900, height: 300 }) }
+    Object.assign(zone.data, { label: 'Lake_house', sub: 'Databricks', text: 'One copy.', aspects: { alerting: { picks: ['Page on-call'], note: '' } } })
+    const table = at('storage', 'bronze.orders', 400, 40)
+    Object.assign(table.data, { sub: 'Bronze · raw', text: 'Kept as it\narrives.', columns: 'order_id bigint pk\nstatus text', aspects: { load: { picks: ['Append'], note: 'hourly' } } })
+    const note = { ...at('note', 'n', 0, 400) }
+    note.data.label = 'Refunds up to 90 days'
+    const flow = { ...link('shop | db', 'bronze.orders'), data: { label: 'CDC', mode: 'stream' as const, line: 'elbow' as const, aspects: { delivery: { picks: ['At least once'], note: '' } } } }
+    return parseBoard({
+      ...emptyBoard('Orders'),
+      nodes: [zone, at('source', 'shop | db', -300, 40), table, at('consumer', 'Finance', 700, 40), note],
+      edges: [flow, link('bronze.orders', 'Finance')],
+      practice: { prompt: 'Design it.\nBoth audiences.', notes: 'Volume: 2M a day', minutes: 45, volume: { count: '2M', per: 'day', size: '1', unit: 'KB', peak: '' } },
+    })
+  }
+
+  it('says what there is, zone by zone, with what was decided on each piece', () => {
+    const md = boardMarkdown(design())
+    expect(md.startsWith('# Orders\n')).toBe(true)
+    expect(md).toContain('## Prompt\n\n> Design it.\n> Both audiences.')
+    expect(md).toContain('| Events | 23.1/s |')
+    expect(md).toContain('### Lake_house (Databricks)\n\nOne copy.\n\nFor everything inside this zone: **Alerting:** Page on-call')
+    expect(md).toContain('- **bronze.orders** (Storage · Bronze · raw)\n  Kept as it  \n  arrives.\n  - Columns: `order_id bigint PK`, `status text`\n  - Load strategy: Append, hourly')
+    // What is in no zone comes after the zones.
+    expect(md.indexOf('### Outside the zones')).toBeGreaterThan(md.indexOf('### Lake_house'))
+    expect(md).toContain('- **shop \\| db** (Source)')
+    expect(md).toContain('## Notes on the board\n\n- Refunds up to 90 days')
+  })
+
+  it('lists the arrows in a table that what is written cannot break', () => {
+    const md = boardMarkdown(design())
+    expect(md).toContain('| shop \\| db | bronze.orders | Streaming | CDC | Delivery: At least once |')
+    expect(md).toContain('| bronze.orders | Finance | Batch | – | – |')
+  })
+
+  it('ends with the checklist, and names what each missing decision is missing on', () => {
+    const md = boardMarkdown(design())
+    expect(md).toContain('- [x] Every source reaches a consumer')
+    expect(md).toContain('- [ ] Freshness – 0 of 1 consumer (missing: Finance)')
+    expect(md).toContain('- [x] Load strategy – 1 of 1 store')
+    expect(md).toContain('- [x] Alerting')
+  })
+
+  it('is about the open stage, and has little to say of an empty board', () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addStage()
+    s().addNode(at('storage', 'only here', 300, 0))
+    const md = boardMarkdown(toBoard(s()))
+    expect(md).toContain('_Stage: Stage 2_')
+    expect(md).toContain('**only here**')
+    expect(md).toContain('Other stages of this board: Stage 1.')
+    expect(boardMarkdown(emptyBoard('Nothing yet'))).toBe('# Nothing yet\n')
   })
 })
 

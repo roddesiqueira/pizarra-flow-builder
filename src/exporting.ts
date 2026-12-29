@@ -1,3 +1,4 @@
+import { boardMarkdown } from './document'
 import { type BoardNode, rectOf } from './model'
 import { markExported, toBackup, toBoard, useBoard } from './store'
 
@@ -17,6 +18,13 @@ export function exportJson() {
   const board = toBoard(useBoard.getState())
   download(new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' }), `${fileName(board.name)}.json`)
   markExported()
+}
+
+/** The design as a document: what there is, what was decided and what the checklist still misses. */
+export function exportMarkdown() {
+  const board = toBoard(useBoard.getState())
+  const stage = board.stages.find((s) => !s.content)?.name ?? ''
+  download(new Blob([boardMarkdown(board)], { type: 'text/markdown;charset=utf-8' }), `${fileName(`${board.name} ${stage}`)}.md`)
 }
 
 /** Every board in one file, to keep somewhere safer than the browser. */

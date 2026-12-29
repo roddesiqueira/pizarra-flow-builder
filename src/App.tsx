@@ -3,12 +3,12 @@ import {
   SelectionMode, useReactFlow,
 } from '@xyflow/react'
 import {
-  Brush, CircleHelp, Cloud, CloudAlert, FileJson, Group, Image, PanelLeft, PanelRight, Presentation, Redo2, SquareDashed, StickyNote, Tags, Undo2, Waypoints, X,
+  Brush, CircleHelp, Cloud, CloudAlert, FileJson, FileText, Group, Image, PanelLeft, PanelRight, Presentation, Redo2, SquareDashed, StickyNote, Tags, Undo2, Waypoints, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Appearance } from './Appearance'
 import { ArrowMarkers, ArrowWays, edgeTypes, LitContext } from './edges'
-import { exportJson, exportPng } from './exporting'
+import { exportJson, exportMarkdown, exportPng } from './exporting'
 import { GuideLines } from './GuideLines'
 import { Inspector } from './Inspector'
 import { Legend } from './Legend'
@@ -487,11 +487,14 @@ function Workspace() {
             {save === 'saved' ? 'Saved' : save === 'saving' ? 'Saving…' : 'Not saved: browser storage is full or blocked'}
           </span>
           <div className="spacer" />
-          <button type="button" className="ghost" onClick={runExport} disabled={exporting}>
+          <button type="button" className="ghost" title="A picture of the board" onClick={runExport} disabled={exporting}>
             <Image size={15} /> {exporting ? 'Exporting…' : 'PNG'}
           </button>
-          <button type="button" className="ghost" onClick={exportJson}>
+          <button type="button" className="ghost" title="The board as a file that can be opened again" onClick={exportJson}>
             <FileJson size={15} /> JSON
+          </button>
+          <button type="button" className="ghost" title="The design as a document: components, decisions and what the checklist still misses" disabled={!nodes.length} onClick={exportMarkdown}>
+            <FileText size={15} /> Doc
           </button>
           <button type="button" className="round" aria-label="Shortcuts" aria-expanded={help} onClick={() => setHelp(!help)}>
             <CircleHelp size={18} />
