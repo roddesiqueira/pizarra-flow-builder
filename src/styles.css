@@ -381,12 +381,15 @@ textarea.node-text { border-top: 0; padding: 6px 10px 7px; outline-offset: -1.5p
 .endings label { display: grid; gap: 2px; min-width: 0; }
 .endings small { font-size: 11px; color: var(--ink-2); }
 .field > small.hint { font-size: 11px; color: var(--ink-2); line-height: 1.35; }
+.repeat-names { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr); gap: 6px; align-items: center; }
+.repeat-names > span { color: var(--ink-2); }
 .copy-decisions { display: flex; gap: 2px; margin-right: -6px; }
 .copy-decisions .icon:disabled { opacity: .35; }
 .suggested { margin: 0 14px 12px; padding: 9px 10px 10px; border: 1px dashed #a9d3f3; border-radius: 6px; background: var(--blue-soft); display: grid; gap: 8px; }
 .suggested p { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
 .suggested strong { color: var(--ink); font-weight: 600; }
 .suggested .link { margin-left: 6px; }
+.suggested .chips button { text-align: left; }
 .aspects > .hint { padding: 3px 14px 10px; }
 .aspect { border-top: 1px solid var(--line); }
 .aspects li:last-child { border-bottom: 1px solid var(--line); }

@@ -260,3 +260,27 @@ test('puts a component in the middle of an arrow it is dropped on', async ({ pag
   await expect(nodes(page)).toHaveCount(2)
   await expect(arrows(page)).toHaveCount(1)
 })
+
+test('repeats a selected pipeline for other names', async ({ page }) => {
+  await addNamed(page, 'bronze', 'orders_raw')
+  await page.keyboard.press('l')
+  await expect(page.locator('.react-flow__node input.inline-field')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.react-flow__node input.inline-field')).toHaveCount(0)
+  await expect(nodes(page)).toHaveCount(2)
+  await page.keyboard.press('ControlOrMeta+a')
+
+  const repeat = page.getByRole('group', { name: 'Repeat for other names' })
+  // It has guessed what the two tables are about.
+  await expect(repeat.getByLabel('The name to replace')).toHaveValue('orders')
+  await expect(repeat.getByRole('button')).toBeDisabled()
+  await repeat.getByLabel('The new names, separated by commas').fill('customers, products')
+  await repeat.getByRole('button', { name: 'Add 2 copies' }).click()
+  await expect(nodes(page)).toHaveCount(6)
+  await expect(arrows(page)).toHaveCount(3)
+  for (const name of ['orders_raw', 'orders_curated', 'customers_raw', 'customers_curated', 'products_raw', 'products_curated']) {
+    await expect(nodes(page).filter({ hasText: name })).toHaveCount(1)
+  }
+  await page.locator('.react-flow__pane').press('ControlOrMeta+z')
+  await expect(nodes(page)).toHaveCount(2)
+})

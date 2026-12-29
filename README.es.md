@@ -31,6 +31,12 @@ Cada push y cada pull request pasan las cuatro en GitHub Actions, y lo que llega
 - **Decisiones**: panel derecho, con una pieza, una flecha o una zona seleccionada. Las de una zona valen para todo lo que tiene dentro.
 - **Forma**: cada pieza se puede dibujar como tarjeta horizontal, tarjeta vertical o caja, con el primer botón que sale al seleccionarla o en su panel (**Forma**). No se pierde nada de lo escrito. Las notas y las zonas solo tienen la suya.
 - **Reemplazar**: para cambiar una pieza por otra sin rehacer sus flechas, tecla `R` o el botón de reemplazar que sale al seleccionarla; también se puede arrastrar una desde el panel izquierdo o el menú **Pipeline** y soltarla encima de otra, y pregunta si la reemplaza o la añade aparte. Se conserva todo lo escrito. Si la pieza tenía nombre propio, se queda, y el tipo nuevo pasa al detalle.
+- **Soltar sobre una flecha**: una pieza arrastrada desde el panel izquierdo o el menú **Pipeline** y soltada sobre una flecha queda en medio, y la flecha pasa por ella. La primera mitad conserva la etiqueta y las decisiones.
+- **Siguiente capa** (`L`): con una tabla bronze seleccionada añade su silver, y con una silver su gold, ya conectada, con las mismas columnas y con su nombre: `orders_raw` da `orders_curated` y luego `orders_serve`. Las terminaciones se cambian en el panel de la tabla (**Capas**) y se guardan con cada tablero. El nombre queda abierto para escribir otro encima, porque el de gold muchas veces no coincide.
+- **Repetir para otros nombres**: con varias piezas seleccionadas, en el panel derecho. Se escribe `customers, products` y sale una copia de la selección por cada nombre, debajo, con el nombre reemplazado en nombres, descripciones, columnas y etiquetas.
+- **Recomendado**: en **Decisiones**, el panel propone lo habitual para la pieza seleccionada (append en una tabla bronze, merge en una silver, watermark en un paso en streaming). Un clic lo apunta; nada se añade solo. Qué se propone a cada una está en `src/suggest.ts`.
+- **Copiar decisiones**: los dos botones junto a **Decisiones**, o `⌥⌘C` y `⌥⌘V`, copian las de una pieza y las pegan en todas las seleccionadas.
+- **Columnas de auditoría**: una decisión más, para apuntar las que lleva una tabla (`_ingested_at`, `_source_file`…).
 - **Aspecto**: botón del pincel, junto al del panel derecho. Ordena el tablero, cambia todas las flechas a la vez y decide si rodean las piezas, muestra u oculta decisiones, columnas y detalles, baja los colores (solo capas o gris), pone una leyenda (sale también en el PNG) y ajusta la cuadrícula. Se guarda con cada tablero y no cambia el diseño.
 - **Zonas**: se mueven solas. Con el interruptor de la barra (o del panel de la zona) arrastran su contenido.
 - **Colores**: una tabla con bronze, silver o gold en el nombre toma el color de su capa. El color de cualquier pieza se cambia en su panel, también el de varias seleccionadas a la vez; **Auto** le devuelve el suyo.
@@ -58,6 +64,9 @@ en un archivo, e **Importar** los recupera, ahí o en otro navegador. Un tablero
 | `src/store.ts` | Estado, deshacer, guardado automático |
 | `src/layout.ts` | Ordenar y alinear |
 | `src/replace.ts` | Qué se conserva al cambiar una pieza por otra |
+| `src/layers.ts` | La tabla de la capa siguiente y cómo se llama |
+| `src/repeat.ts` | Una selección repetida para otros nombres |
+| `src/suggest.ts` | Las decisiones habituales de cada tipo de pieza |
 | `src/elbow.ts`, `src/route.ts` | Por dónde van las flechas |
 | `src/walk.ts` | Orden de las zonas al presentar y recorrido del dato |
 | `src/volume.ts` | Cálculo de volumen |

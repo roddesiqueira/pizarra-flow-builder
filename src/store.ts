@@ -4,6 +4,7 @@ import { type Guide, lineUp } from './guides'
 import { t } from './i18n'
 import { type Align, align, arrange, portY, replaced, reshape, type Spacing } from './layout'
 import { nextTable } from './layers'
+import { renamedEdge, renamedNode } from './repeat'
 import { differs } from './replace'
 import {
   type CatalogItem,
@@ -124,6 +125,11 @@ type State = {
   /** With the text of the clipboard, when the browser hands it over. False when there was nothing of ours to paste. */
   paste: (text?: string) => boolean
   duplicate: () => void
+  /**
+   * The selection once more for each name, one below the other, with the name it is about replaced by the new one
+   * in everything written on it. Says how many copies it made.
+   */
+  repeatFor: (from: string, names: string[]) => number
   /** The table of the next layer, connected to this one: silver after bronze, gold after silver. True when it was added. */
   addNextLayer: (id: string) => boolean
   setNaming: (patch: Partial<Naming>) => void
@@ -704,6 +710,33 @@ export const useBoard = create<State>((set, get) => {
     duplicate: () => {
       const s = selection()
       if (s.nodes.length) insert(cloneInto(s, 1))
+    },
+    repeatFor: (from, names) => {
+      const src = selection()
+      if (!src.nodes.length || !from.trim() || !names.length) return 0
+      const rects = src.nodes.map(rectOf)
+      const height = Math.max(...rects.map((r) => r.y + r.height)) - Math.min(...rects.map((r) => r.y))
+      const copies = names.map((name, i) => {
+        const ids = new Map(src.nodes.map((n) => [n.id, uid()]))
+        const dy = (i + 1) * (Math.round(height) + 56)
+        return {
+          nodes: src.nodes.map((n) => ({
+            ...renamedNode(structuredClone(n), from, name),
+            id: ids.get(n.id)!,
+            selected: true,
+            position: { x: n.position.x, y: n.position.y + dy },
+          })),
+          edges: src.edges.map((e) => ({
+            ...renamedEdge(structuredClone(e), from, name),
+            id: uid(),
+            selected: false,
+            source: ids.get(e.source)!,
+            target: ids.get(e.target)!,
+          })),
+        }
+      })
+      insert({ nodes: copies.flatMap((c) => c.nodes), edges: copies.flatMap((c) => c.edges) })
+      return copies.length
     },
     addNextLayer: (id) => {
       const { nodes, naming } = get()

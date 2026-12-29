@@ -36,10 +36,15 @@ Every push and pull request runs all four on GitHub Actions, and what reaches `m
 - Arrows for batch, streaming and control. They go around components in their way, with right angles or curves.
 - Zones, notes, multi-line descriptions, and three shapes for each component.
 - **Replace** (`R`) swaps a component for another and keeps its arrows and everything you wrote. Dropping one from the left panel or the **Pipeline** menu on top of another offers the same.
+- **Drop a component on an arrow** and it goes in the middle: the arrow now passes through it.
+- **Next layer** (`L`): from a bronze table, its silver one, and from that its gold one. Connected, with the same columns and named after it: `orders_raw` gives `orders_curated`, then `orders_serve`. The endings are set per board in the table's panel, and the name is left open so you can write another.
+- **Repeat for other names**: select a pipeline, type `customers, products`, and get a copy for each one below it, with the name replaced in names, descriptions, columns and labels.
 - Tidy layout, alignment guides, and colours for the bronze, silver and gold layers.
 
 **Think it through**
-- Record decisions on components, arrows and zones, such as how data is loaded or how long it is kept.
+- Record decisions on components, arrows and zones, such as how data is loaded, how long it is kept or which audit columns a table carries.
+- **Suggested** decisions: the panel offers what is usual for the selected piece (append for a bronze table, merge for a silver one, a watermark for a streaming step). One click writes them down; nothing is added on its own.
+- **Copy decisions** from one piece and paste them on all the selected ones (`⌥⌘C`, `⌥⌘V`, or the two buttons next to **Decisions**).
 - A checklist shows which decisions are missing and takes you to them.
 - The volume calculator turns events and their size into MB/s, TB a day and TB a year.
 - Practice prompts, notes and a timer.
@@ -71,6 +76,9 @@ brings them back, there or in another browser. A single board can be exported to
 | `src/store.ts` | State, undo, autosave |
 | `src/layout.ts` | Tidy and align |
 | `src/replace.ts` | What is kept when a component is replaced |
+| `src/layers.ts` | The table of the next layer and how it is named |
+| `src/repeat.ts` | A selection repeated for other names |
+| `src/suggest.ts` | The decisions that are usual for each kind of piece |
 | `src/elbow.ts`, `src/route.ts` | Arrow paths |
 | `src/review.ts` | What the checklist asks of each component |
 | `src/walk.ts` | Presenting order and following the data |

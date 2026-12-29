@@ -72,6 +72,13 @@ export const ES: Record<string, string> = {
   'Change the shape': 'Cambiar la forma',
   'Replace with another component (R)': 'Reemplazar por otra pieza (R)',
   'Add its {layer} table (L)': 'Añadir su tabla {layer} (L)',
+  'Repeat for other names': 'Repetir para otros nombres',
+  'The name to replace': 'El nombre que se reemplaza',
+  'The new names, separated by commas': 'Los nombres nuevos, separados por comas',
+  'Add {n} copies': 'Añadir {n} copias',
+  'Add a copy': 'Añadir una copia',
+  'A copy of the selection for each name, below it, with the name replaced in names, descriptions, columns and labels.':
+    'Una copia de la selección por cada nombre, debajo, con el nombre reemplazado en nombres, descripciones, columnas y etiquetas.',
   'Add its {layer} table': 'Añadir su tabla {layer}',
   'How the names of {layer} tables end': 'Cómo terminan los nombres de las tablas {layer}',
   'How the tables of each layer end their names on this board.': 'Cómo terminan los nombres de las tablas de cada capa en este tablero.',

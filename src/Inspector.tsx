@@ -1,4 +1,4 @@
-import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, Layers, Plus } from 'lucide-react'
+import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, CopyPlus, Layers, Plus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { t, tk, tParts } from './i18n'
 import { AspectIcon, ICON_CHOICES, KindIcon, ShapeIcon } from './icons'
@@ -8,6 +8,8 @@ import {
   CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, KIND_NAMES, LAYERS, pickedColour, type Tint,
 } from './model'
 import { keys } from './keys'
+import { commonName, namesIn } from './repeat'
+import { useReveal } from './reveal'
 import { after, layerIn, layerName } from './layers'
 import { SHAPE_NAME } from './shapes'
 import { useBoard } from './store'
@@ -114,6 +116,7 @@ function ColourField({ nodes }: { nodes: BoardNode[] }) {
 function LayerField({ node }: { node: BoardNode }) {
   const naming = useBoard((s) => s.naming)
   const { addNextLayer, setNaming } = useBoard.getState()
+  const reveal = useReveal()
   const layer = layerIn(node.data, naming)
   if (!layer) return null
   const next = after(layer)
@@ -122,7 +125,7 @@ function LayerField({ node }: { node: BoardNode }) {
       <span>{t('Layers')}</span>
       {next && (
         <div className="chips">
-          <button type="button" title={t('Add its {layer} table (L)', { layer: layerName(next) })} onClick={() => addNextLayer(node.id)}>
+          <button type="button" title={t('Add its {layer} table (L)', { layer: layerName(next) })} onClick={() => { if (addNextLayer(node.id)) reveal() }}>
             <Layers size={13} /> {t('Add its {layer} table', { layer: layerName(next) })}
           </button>
         </div>
@@ -438,6 +441,45 @@ function LineUp({ selected }: { selected: number }) {
   )
 }
 
+/** The same pipeline for another table: the selection again, about another name. */
+function RepeatField({ nodes }: { nodes: BoardNode[] }) {
+  const naming = useBoard((s) => s.naming)
+  const [from, setFrom] = useState(() => commonName(nodes, naming))
+  const [to, setTo] = useState('')
+  const reveal = useReveal()
+  const names = namesIn(to).filter((n) => n.toLowerCase() !== from.trim().toLowerCase())
+  const ready = !!from.trim() && names.length > 0
+  const repeat = () => {
+    if (ready && useBoard.getState().repeatFor(from, names)) reveal()
+  }
+  return (
+    <div className="field repeat" role="group" aria-label={t('Repeat for other names')}>
+      <span>{t('Repeat for other names')}</span>
+      <div className="repeat-names">
+        <input className="mono" spellCheck={false} value={from} aria-label={t('The name to replace')} placeholder="orders" onChange={(e) => setFrom(e.target.value)} />
+        <span aria-hidden>→</span>
+        <input
+          className="mono"
+          spellCheck={false}
+          value={to}
+          aria-label={t('The new names, separated by commas')}
+          placeholder="customers, products"
+          onChange={(e) => setTo(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') repeat()
+          }}
+        />
+      </div>
+      <div className="chips">
+        <button type="button" disabled={!ready} onClick={repeat}>
+          <CopyPlus size={13} /> {names.length > 1 ? t('Add {n} copies', { n: names.length }) : t('Add a copy')}
+        </button>
+      </div>
+      <small className="hint">{t('A copy of the selection for each name, below it, with the name replaced in names, descriptions, columns and labels.')}</small>
+    </div>
+  )
+}
+
 export function Inspector() {
   const nodes = useBoard((s) => s.nodes)
   const edges = useBoard((s) => s.edges)
@@ -483,6 +525,7 @@ export function Inspector() {
             <ShapeField nodes={picked} />
             <ColourField nodes={picked} />
             {picked.length > 1 && <LineUp selected={picked.length} />}
+            {picked.length > 1 && <RepeatField key={picked.map((n) => n.id).join(' ')} nodes={picked} />}
             {pickedEdges.length > 0 && <ArrowFields edges={pickedEdges} among />}
           </div>
         )}

@@ -20,6 +20,7 @@ import { ABOUT, NOUNS, reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
 import { flushSave, toBackup, toBoard, useBoard } from './store'
 import { layerIn, nameIn, nextTable } from './layers'
+import { commonName, namesIn, renamed } from './repeat'
 import { suggestionsFor } from './suggest'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
 import { litZone, traceOf, zonesInOrder } from './walk'
@@ -2016,6 +2017,81 @@ describe('a component let go of on an arrow', () => {
     expect(s().splitEdge('gone', at('transform', 't', 0, 0))).toBe(false)
     expect(s().past.length).toBe(steps)
     expect(s().edges).toHaveLength(1)
+    flushSave()
+  })
+})
+
+describe('a selection repeated for other names', () => {
+  const naming = usualNaming()
+  const named = (kind: BoardNode['data']['kind'], id: string, x: number, label: string) => {
+    const n = at(kind, id, x, 0)
+    return { ...n, data: { ...n.data, label } }
+  }
+
+  it('guesses what the selection is about', () => {
+    const nodes = [named('storage', 'a', 0, 'orders_raw'), named('transform', 't', 300, 'Clean orders'), named('storage', 'b', 600, 'orders_curated')]
+    expect(commonName(nodes, naming)).toBe('orders')
+    expect(commonName([named('storage', 'a', 0, 'bronze.customers'), named('storage', 'b', 0, 'silver.customers')], naming)).toBe('customers')
+    expect(commonName([named('storage', 'a', 0, 'Bronze table')], naming)).toBe('')
+    expect(commonName([], naming)).toBe('')
+    // A zone and a note say other things.
+    expect(commonName([named('zone', 'z', 0, 'Ingest ingest'), named('storage', 'a', 0, 'orders_raw')], naming)).toBe('orders')
+  })
+
+  it('replaces a name where it stands as a word, written the way it was', () => {
+    expect(renamed('orders_raw', 'orders', 'customers')).toBe('customers_raw')
+    expect(renamed('Clean Orders, then ORDERS and orders', 'orders', 'customers')).toBe('Clean Customers, then CUSTOMERS and customers')
+    expect(renamed('reorders order_id', 'orders', 'customers')).toBe('reorders order_id')
+    expect(renamed('bronze.orders', 'Orders', 'customers')).toBe('bronze.customers')
+    expect(renamed('a.b (c)', 'a.b', 'x')).toBe('x (c)')
+    expect(renamed('orders', '', 'customers')).toBe('orders')
+    expect(namesIn(' customers, products;customers\n stock ,, ')).toEqual(['customers', 'products', 'stock'])
+  })
+
+  it('adds a copy for each name, below, with its arrows and everything written about the new name', () => {
+    s().addNode({ ...named('storage', 'a', 0, 'orders_raw'), data: { ...named('storage', 'a', 0, 'orders_raw').data, columns: 'orders_id bigint', text: 'All the Orders' } })
+    s().addNode(named('transform', 't', 300, 'Clean orders'))
+    s().addNode(named('storage', 'b', 600, 'orders_curated'))
+    s().addNode(named('consumer', 'c', 900, 'Dashboard'))
+    s().connect({ source: 'a', target: 't', sourceHandle: null, targetHandle: null })
+    s().connect({ source: 't', target: 'b', sourceHandle: null, targetHandle: null })
+    s().connect({ source: 'b', target: 'c', sourceHandle: null, targetHandle: null })
+    s().patchEdge(s().edges[0]!.id, { label: 'new orders', mode: 'stream' })
+    s().setAspect('b', 'load', { picks: ['Merge / upsert'], note: 'by orders key' })
+    s().select(['a', 't', 'b'])
+
+    expect(s().repeatFor('orders', ['customers', 'products'])).toBe(2)
+    expect(s().nodes).toHaveLength(10)
+    // Only the arrows among what was selected.
+    expect(s().edges).toHaveLength(7)
+    const copies = s().nodes.filter((n) => n.selected)
+    expect(copies.map((n) => n.data.label)).toEqual(['customers_raw', 'Clean customers', 'customers_curated', 'products_raw', 'Clean products', 'products_curated'])
+    expect(copies[0]!.data).toMatchObject({ columns: 'customers_id bigint', text: 'All the Customers' })
+    expect(copies[2]!.data.aspects.load).toEqual({ picks: ['Merge / upsert'], note: 'by customers key' })
+    const first = s().edges.find((e) => e.source === copies[0]!.id)!
+    expect(first.target).toBe(copies[1]!.id)
+    expect(first.data).toMatchObject({ label: 'new customers', mode: 'stream' })
+    // Each one in a row of its own, under the one before.
+    const rows = [...new Set(s().nodes.map((n) => n.position.y))]
+    expect(rows).toHaveLength(3)
+    expect(copies[3]!.position.y - copies[0]!.position.y).toBe(copies[0]!.position.y)
+    expect(copies[0]!.position.x).toBe(0)
+    // The original is as it was, and one step back takes all the copies away.
+    expect(s().nodes[0]!.data.label).toBe('orders_raw')
+    s().undo()
+    expect(s().nodes).toHaveLength(4)
+    expect(s().edges).toHaveLength(3)
+    flushSave()
+  })
+
+  it('does nothing without a selection, a name or new names', () => {
+    s().addNode(named('storage', 'a', 0, 'orders_raw'))
+    const steps = s().past.length
+    expect(s().repeatFor('orders', [])).toBe(0)
+    expect(s().repeatFor(' ', ['customers'])).toBe(0)
+    s().select([])
+    expect(s().repeatFor('orders', ['customers'])).toBe(0)
+    expect(s().past.length).toBe(steps)
     flushSave()
   })
 })
