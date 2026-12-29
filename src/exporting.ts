@@ -1,9 +1,10 @@
 import { boardMarkdown } from './document'
+import { t } from './i18n'
 import { type BoardNode, rectOf } from './model'
 import { markExported, toBackup, toBoard, useBoard } from './store'
 
 const fileName = (name: string) =>
-  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'board'
+  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || t('board')
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -40,9 +41,9 @@ const MAX_SIDE = 8000
 
 export async function renderPng(): Promise<Blob> {
   const { nodes } = useBoard.getState()
-  if (!nodes.length) throw new Error('The board is empty: there is nothing to export yet.')
+  if (!nodes.length) throw new Error(t('The board is empty: there is nothing to export yet.'))
   const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
-  if (!viewport) throw new Error('The canvas is not ready yet.')
+  if (!viewport) throw new Error(t('The canvas is not ready yet.'))
   const rects = [...nodes.map(rectOf), ...arrowLabels(viewport), ...arrowPaths(viewport)]
   const left = Math.min(...rects.map((r) => r.x))
   const top = Math.min(...rects.map((r) => r.y))
@@ -74,7 +75,7 @@ export async function renderPng(): Promise<Blob> {
         el.classList.contains(c),
       ),
   }).finally(() => legend?.remove())
-  if (!blob) throw new Error('The browser could not draw the image.')
+  if (!blob) throw new Error(t('The browser could not draw the image.'))
   return blob
 }
 

@@ -61,7 +61,10 @@ const fill = (text: string, vars?: Vars) => (vars ? text.replace(/\{(\w+)\}/g, (
  */
 export const t = (text: string, vars?: Vars) => fill(lang === 'es' ? (ES[text] ?? text) : text, vars)
 
-/** A text with pieces that are not text in it: `tParts('Press {key} for a source', { key: <kbd>1</kbd> })`. */
+/** Marks a text kept in a list for later: it is translated where it is shown, with `t`. */
+export const tk = (text: string) => text
+
+/** A text with pieces in it that are not text: each `{name}` gives way to the piece of that name, such as a key drawn as one. */
 export function tParts<T>(text: string, parts: Record<string, T>): (string | T)[] {
   return t(text)
     .split(/(\{\w+\})/)

@@ -1,6 +1,7 @@
 import { CopyPlus, Trash2 } from 'lucide-react'
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { t } from './i18n'
 import { InlineText } from './InlineText'
 import { keys } from './keys'
 import { useBoard } from './store'
@@ -14,7 +15,7 @@ export function Stages({ presenting }: { presenting: boolean }) {
   const name = useRef<HTMLSpanElement>(null)
   if (presenting ? !stages.length : !stages.length && empty) return null
   return (
-    <div className="stages" role="group" aria-label="Stages of the design">
+    <div className="stages" role="group" aria-label={t('Stages of the design')}>
       {stages.map((s) => {
         const open = !s.content
         return open && !presenting ? (
@@ -22,11 +23,11 @@ export function Stages({ presenting }: { presenting: boolean }) {
             <span
               ref={name}
               className="stage-rename"
-              title={renaming === s.id ? undefined : 'Double-click to rename'}
+              title={renaming === s.id ? undefined : t('Double-click to rename')}
               {...(renaming !== s.id && {
                 role: 'button',
                 tabIndex: 0,
-                'aria-label': `Rename ${s.name}`,
+                'aria-label': t('Rename {name}', { name: s.name }),
                 onKeyDown: (e: KeyboardEvent) => {
                   if (![' ', 'Enter', 'F2'].includes(e.key)) return
                   e.preventDefault()
@@ -43,7 +44,7 @@ export function Stages({ presenting }: { presenting: boolean }) {
               <InlineText
                 value={s.name}
                 editing={renaming === s.id}
-                placeholder="Name"
+                placeholder={t('Name')}
                 className="stage-name"
                 onStart={() => setRenaming(s.id)}
                 onDone={(v) => {
@@ -55,7 +56,7 @@ export function Stages({ presenting }: { presenting: boolean }) {
                 }}
               />
             </span>
-            <button type="button" aria-label={`Delete ${s.name}`} title={keys('Delete this stage (⌘Z brings it back)')} onClick={() => removeStage(s.id)}>
+            <button type="button" aria-label={t('Delete {name}', { name: s.name })} title={keys(t('Delete this stage (⌘Z brings it back)'))} onClick={() => removeStage(s.id)}>
               <Trash2 size={13} />
             </button>
           </div>
@@ -66,8 +67,8 @@ export function Stages({ presenting }: { presenting: boolean }) {
         )
       })}
       {!presenting && (
-        <button type="button" className="stage-add" title="Go on with a copy, and keep this version as it is" onClick={addStage}>
-          <CopyPlus size={14} aria-hidden /> New stage
+        <button type="button" className="stage-add" title={t('Go on with a copy, and keep this version as it is')} onClick={addStage}>
+          <CopyPlus size={14} aria-hidden /> {t('New stage')}
         </button>
       )}
     </div>

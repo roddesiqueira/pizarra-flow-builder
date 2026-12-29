@@ -1,6 +1,7 @@
 import { type Connection, NodeChangeset, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
 import { create } from 'zustand'
 import { type Guide, lineUp } from './guides'
+import { t } from './i18n'
 import { type Align, align, arrange, portY, replaced, reshape, type Spacing } from './layout'
 import { differs } from './replace'
 import {
@@ -371,7 +372,7 @@ export const useBoard = create<State>((set, get) => {
     const { count, size, peak } = practice.volume
     const hasWork = nodes.length > 0 || stages.length > 0 || practice.prompt || practice.notes || count || size || peak
     if (!flushSave() && hasWork && !exported)
-      throw new Error('This board could not be saved, so it stays open. Export it as JSON or delete another board first.')
+      throw new Error(t('This board could not be saved, so it stays open. Export it as JSON or delete another board first.'))
     cancelSave()
     dirty = false
     lastTag = null
@@ -704,12 +705,12 @@ export const useBoard = create<State>((set, get) => {
       const { stages, nodes } = get()
       if (!nodes.length) return
       get().commit()
-      const all = putAway({ ...get(), stages: stages.length ? stages : [{ id: uid(), name: 'Stage 1', content: null }] })
+      const all = putAway({ ...get(), stages: stages.length ? stages : [{ id: uid(), name: t('Stage {n}', { n: 1 }), content: null }] })
       const from = stages.length ? stages.findIndex((s) => !s.content) : 0
       const taken = new Set(all.map((s) => s.name))
       let n = all.length + 1
-      while (taken.has(`Stage ${n}`)) n++
-      const added = { id: uid(), name: `Stage ${n}`, content: structuredClone(all[from]!.content) }
+      while (taken.has(t('Stage {n}', { n }))) n++
+      const added = { id: uid(), name: t('Stage {n}', { n }), content: structuredClone(all[from]!.content) }
       enter(added.id, [...all.slice(0, from + 1), added, ...all.slice(from + 1)])
     },
     openStage: (id) => {
@@ -770,7 +771,7 @@ export const useBoard = create<State>((set, get) => {
       try {
         raw = JSON.parse(json)
       } catch {
-        throw new Error('This file is not valid JSON.')
+        throw new Error(t('This file is not valid JSON.'))
       }
       const file = raw as Partial<Backup> | null
       if (file?.pizarra !== BACKUP || !Array.isArray(file.boards)) {
@@ -786,7 +787,7 @@ export const useBoard = create<State>((set, get) => {
           return []
         }
       })
-      if (!boards.length) throw new Error('This backup has no boards in it.')
+      if (!boards.length) throw new Error(t('This backup has no boards in it.'))
       // What is open has to be in storage to be told from the ones that come.
       flushSave()
       const here = new Set(listBoards().flatMap((m) => readBoard(m.id) ?? []).map(sameAs))
@@ -800,7 +801,7 @@ export const useBoard = create<State>((set, get) => {
           localStorage.setItem(PREFIX + copy.id, JSON.stringify(copy))
         } catch {
           set({ boards: listBoards() })
-          throw new Error(`Only ${added} of ${fresh.length} boards fit in this browser's storage. Delete some boards and import the backup again.`)
+          throw new Error(t("Only {added} of {all} boards fit in this browser's storage. Delete some boards and import the backup again.", { added, all: fresh.length }))
         }
         added++
         if (!latest || copy.updatedAt > latest.updatedAt) latest = copy

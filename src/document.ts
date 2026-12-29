@@ -1,19 +1,15 @@
-import { t } from './i18n'
-import { type Aspects, ASPECTS, aspectSummary, type Board, type BoardEdge, type BoardNode, type FlowMode, hasAspect, type Kind, parentZones, parseColumns } from './model'
+import { t, tk } from './i18n'
+import { type Aspects, ASPECTS, aspectSummary, type Board, type BoardEdge, type BoardNode, type FlowMode, hasAspect, KIND_NAMES, parentZones, parseColumns } from './model'
 import { type Check, type CheckGroup, reviewBoard } from './review'
 import { volumeOf } from './volume'
 import { zonesInOrder } from './walk'
 
-export const KIND_NAMES: Record<Kind, string> = {
-  source: 'Source', transform: 'Transform', storage: 'Storage', quality: 'Quality', consumer: 'Consumer', queue: 'Queue',
-  box: 'Box', note: 'Note', zone: 'Zone',
-}
-export const FLOW_NAMES: Record<FlowMode, string> = { batch: 'Batch', stream: 'Streaming', control: 'Control' }
+export const FLOW_NAMES: Record<FlowMode, string> = { batch: tk('Batch'), stream: tk('Streaming'), control: tk('Control') }
 export const CHECK_GROUPS: { id: CheckGroup; title: string; hint?: string }[] = [
-  { id: 'shape', title: 'Shape of the design' },
-  { id: 'each', title: 'Decisions, piece by piece', hint: 'On the piece, on its arrows, or on a zone around it.' },
-  { id: 'once', title: 'At least once', hint: 'On any piece, arrow or zone.' },
-  { id: 'extra', title: 'Bring up if it fits', hint: 'Not every case needs them.' },
+  { id: 'shape', title: tk('Shape of the design') },
+  { id: 'each', title: tk('Decisions, piece by piece'), hint: tk('On the piece, on its arrows, or on a zone around it.') },
+  { id: 'once', title: tk('At least once'), hint: tk('On any piece, arrow or zone.') },
+  { id: 'extra', title: tk('Bring up if it fits'), hint: tk('Not every case needs them.') },
 ]
 
 /** One line of text, safe inside a paragraph, a heading or a list. */
@@ -38,7 +34,7 @@ export function boardMarkdown(board: Board): string {
   const out: string[] = [`# ${line(board.name) || t('Untitled board')}`]
   const add = (...lines: string[]) => out.push(...lines)
   const open = board.stages.find((s) => !s.content)
-  if (open) add('', `_${t('Stage')}: ${line(open.name)}_`)
+  if (open) add('', `_${t('Stage: {name}', { name: line(open.name) })}_`)
 
   if (practice.prompt.trim()) add('', `## ${t('Prompt')}`, '', ...practice.prompt.trim().split('\n').map((l) => `> ${line(l)}`.trimEnd()))
   if (practice.notes.trim()) add('', `## ${t('Notes')}`, '', block(practice.notes, ''))

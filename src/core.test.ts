@@ -1,18 +1,22 @@
 import { NodeChangeset, type Position } from '@xyflow/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SHORTCUTS } from './App'
+import { ES } from './es'
+import { setLanguage } from './i18n'
+import { PROMPTS } from './prompts'
 import { EXAMPLES } from './examples'
 import { boardMarkdown } from './document'
 import { elbowAround, elbowPoints, type Rect } from './elbow'
 import { ICON_CHOICES, NAMED } from './icons'
 import { arrange } from './layout'
 import {
-  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, contentOf, createNode, emptyBoard, newEdge, parentZones, parseBoard,
+  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, catalog, contentOf, KEY_KINDS, KIND_NAMES, createNode, emptyBoard, newEdge, parentZones, parseBoard,
   drawnColour, layerOf, legendOf, parseColumns, rectOf, searchCatalog, stackZones, colourOf, pickedColour,
 } from './model'
 import { lineUp } from './guides'
 import { keys } from './keys'
 import { alternatives, dataAs, differs } from './replace'
-import { reviewBoard } from './review'
+import { ABOUT, NOUNS, reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
 import { flushSave, toBackup, toBoard, useBoard } from './store'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
@@ -1624,5 +1628,133 @@ describe('shortcuts', () => {
   it('names the keys of each system', () => {
     expect(['⌘Z  ⇧⌘Z', '⌘ click', '⌘Enter'].map((k) => keys(k, false))).toEqual(['Ctrl+Z  Ctrl+Shift+Z', 'Ctrl+click', 'Ctrl+Enter'])
     expect(keys('⇧⌘Z', true)).toBe('⇧⌘Z')
+  })
+})
+
+describe('the Spanish interface', () => {
+  afterEach(() => setLanguage('en'))
+
+  /** Every text the code hands to `t`, `tk` or `tParts`, read from the source. */
+  const written = () => {
+    const found = new Map<string, string>()
+    for (const [file, source] of Object.entries(import.meta.glob<string>('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }))) {
+      if (file.endsWith('.test.ts') || file === './es.ts') continue
+      const call = /(?<![\w.])(?:t|tk|tParts)\(\s*(['"`])/g
+      for (let m = call.exec(source); m; m = call.exec(source)) {
+        let end = call.lastIndex
+        while (end < source.length && source[end] !== m[1]) end += source[end] === '\\' ? 2 : 1
+        const literal = source.slice(call.lastIndex - 1, end + 1)
+        if (m[1] === '`' && literal.includes('${')) continue
+        found.set(new Function(`return ${literal}`)() as string, file)
+      }
+    }
+    return found
+  }
+  /** The texts that are kept in lists and translated where they are shown. */
+  const listed = () => [
+    ...ASPECTS.flatMap((a) => [a.label, a.question, ...a.options]),
+    ...Object.values(ABOUT),
+    ...Object.values(NOUNS).flat(),
+    ...Object.values(KIND_NAMES),
+    ...KEY_KINDS.map(([, name]) => name),
+    ...CATALOG.map((g) => g.title),
+    ...SHORTCUTS.flat().filter((text) => /[a-z]{3}/i.test(text)),
+    ...PROMPTS.flatMap((p) => [p.title, p.body]),
+    ...EXAMPLES.map((e) => e.name),
+  ]
+  /** Names of products and of techniques, which are said the same in Spanish. */
+  const SAME = new Set([
+    'Delta', 'Iceberg', 'Lakebase', 'DAG', 'Databricks', 'Kafka', 'dbt', 'Embeddings', 'Notebook', 'Genie', 'Agent',
+    'Auto Loader', 'Lakeflow Connect', 'Zerobus Ingest', 'Lakeflow Pipelines', 'Lakeflow Jobs', 'Unity Catalog', 'Lakehouse Monitoring',
+    'Volume', 'SQL warehouse', 'Model Serving', 'Lakebase Postgres', 'AI/BI Dashboard', 'Feature store', 'Data lake', 'Data warehouse',
+    'App', 'PostgreSQL', 'Clickstream', 'CSV · JSON', 'Declarative Pipeline', 'Structured Streaming', 'S3 · ADLS · GCS', 'Delta Lake',
+    'Apache Iceberg', 'Apache Hudi', 'Redis', 'SQL Warehouse', 'Expectations', 'Lakeflow Job', 'CDC',
+    '< 1 s', '< 1 min', '< 15 min', '< 1 h', '< 24 h',
+  ])
+
+  it('has every text of the interface in Spanish', () => {
+    const missing = [...new Set([...written().keys(), ...listed()])].filter((text) => !(text in ES) && !SAME.has(text))
+    expect(missing).toEqual([])
+  })
+
+  it('has every icon, component and detail of the catalogue in Spanish, or keeps its name on purpose', () => {
+    const texts = [...ICON_CHOICES.map(([, label]) => label), ...CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? ''])].filter(Boolean)
+    expect([...new Set(texts)].filter((text) => !(text in ES) && !SAME.has(text))).toEqual([])
+  })
+
+  it('keeps the pieces that are filled in', () => {
+    const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
+    expect(Object.entries(ES).filter(([en, es]) => `${holes(en)}` !== `${holes(es)}`)).toEqual([])
+  })
+
+  it('translates nothing that is not said anywhere', () => {
+    const used = new Set([...written().keys(), ...listed(), ...ICON_CHOICES.map(([, label]) => label), ...CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? ''])])
+    expect(Object.keys(ES).filter((text) => !used.has(text))).toEqual([])
+  })
+
+  it('gives each component of the catalogue a name of its own', () => {
+    setLanguage('es')
+    for (const group of catalog()) {
+      const names = group.items.map((i) => i.label)
+      expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+    }
+    // What a name was in English can be told, for the components that are replaced.
+    const all = CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? '']).filter((text) => text in ES)
+    const back = new Map<string, string>()
+    for (const text of all) {
+      expect(back.get(ES[text]!) ?? text).toBe(text)
+      back.set(ES[text]!, text)
+    }
+  })
+
+  it('keeps the names of the layers, which is how a table gets its colour', () => {
+    setLanguage('es')
+    const table = createNode(catalog().flatMap((g) => g.items).find((i) => i.label === 'Tabla Silver')!, { x: 0, y: 0 })
+    expect(layerOf(table.data)).toBe('silver')
+  })
+
+  it('offers the catalogue in Spanish and still finds it in English', () => {
+    setLanguage('es')
+    expect(searchCatalog('fuente')[0]!.label).toBe('Fuente')
+    expect(searchCatalog('monitorizacion').map((i) => i.label)).toContain('Monitorización')
+    expect(searchCatalog('object storage').map((i) => i.label)).toContain('Almacenamiento de objetos')
+    expect(createNode(searchCatalog('source')[0]!, { x: 0, y: 0 }).data.label).toBe('Fuente')
+  })
+
+  it('replaces a component the same way in both languages', () => {
+    setLanguage('es')
+    const find = (label: string) => catalog().flatMap((g) => g.items).find((i) => i.label === label)!
+    const stock = createNode(find('Tabla Bronze'), { x: 0, y: 0 })
+    // A table that was never named takes the name of the one that replaces it.
+    expect(dataAs(stock.data, find('Tabla Silver')).label).toBe('Tabla Silver')
+    // One with a name of its own keeps it, and the new type goes to its detail.
+    const named = { ...stock.data, label: 'pedidos' }
+    const next = dataAs(named, find('Tabla Delta'))
+    expect(next.label).toBe('pedidos')
+    expect(differs(stock.data, find('Tabla Bronze'))).toBe(false)
+    expect(differs(stock.data, CATALOG.flatMap((g) => g.items).find((i) => i.label === 'Bronze table')!)).toBe(false)
+  })
+
+  it('reads the board back to you in Spanish', () => {
+    setLanguage('es')
+    s().newBoard()
+    expect(s().name).toBe('Tablero sin título')
+    s().addNode(createNode({ kind: 'source', label: 'Tienda' }, { x: 0, y: 0 }))
+    const checks = reviewBoard(s().nodes, s().edges, {})
+    expect(checks.find((c) => c.id === 'has-source')?.text ?? checks[0]!.text).toBe('Hay al menos una fuente')
+    const doc = boardMarkdown(toBoard(s()))
+    expect(doc).toContain('**Tienda** (Fuente)')
+    expect(doc).toContain('## Checklist')
+    expect(doc).toContain('- [ ] Planificación – 0 de 1 fuente (falta en: Tienda)')
+    flushSave()
+  })
+
+  it('writes the volume on an arrow in the language of the app, and reads either', () => {
+    setLanguage('es')
+    const written = withVolume('', { events: '80k/s', speed: '120 MB/s' })
+    expect(written).toBe('80k eventos/s · 120 MB/s')
+    // Writing it again replaces it, in whichever language it was written.
+    expect(withVolume(`Clics · ${written}`, { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
+    expect(withVolume('Clics · 80k events/s · 120 MB/s', { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
   })
 })

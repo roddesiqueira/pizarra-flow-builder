@@ -2,6 +2,7 @@ import { useReactFlow } from '@xyflow/react'
 import { ChevronDown, ChevronUp, Circle, CircleCheck, Pause, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CHECK_GROUPS } from './document'
+import { t, tk } from './i18n'
 import { PROMPTS } from './prompts'
 import { reviewBoard } from './review'
 import { Splitter } from './Splitter'
@@ -44,30 +45,35 @@ export const formatClock = (s: number) => {
   return `${s < 0 ? '+' : ''}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`
 }
 
+/** One of these, in the language it was picked in. */
+const isPrompt = (p: (typeof PROMPTS)[number], text: string) => text === p.body || text === t(p.body)
+
 function PromptTab() {
   const prompt = useBoard((s) => s.practice.prompt)
   const { setPractice } = useBoard.getState()
+  /** Written or changed by hand: picking another would lose it. */
+  const own = prompt !== '' && !PROMPTS.some((p) => isPrompt(p, prompt))
   return (
     <div className="prompt-tab">
       <div className="prompt-list">
-        <h3>Practice prompts</h3>
+        <h3>{t('Practice prompts')}</h3>
         {PROMPTS.map((p) => (
           <button
             key={p.title}
             type="button"
-            aria-pressed={prompt === p.body}
-            disabled={prompt !== '' && !PROMPTS.some((x) => x.body === prompt)}
-            title={prompt !== '' && !PROMPTS.some((x) => x.body === prompt) ? 'Clear your own prompt first' : undefined}
-            onClick={() => setPractice({ prompt: p.body })}
+            aria-pressed={isPrompt(p, prompt)}
+            disabled={own}
+            title={own ? t('Clear your own prompt first') : undefined}
+            onClick={() => setPractice({ prompt: t(p.body) })}
           >
-            {p.title}
+            {t(p.title)}
           </button>
         ))}
       </div>
       <textarea
-        aria-label="Prompt"
+        aria-label={t('Prompt')}
         value={prompt}
-        placeholder="Pick a prompt on the left, or paste your own here."
+        placeholder={t('Pick a prompt on the left, or paste your own here.')}
         onChange={(e) => setPractice({ prompt: e.target.value })}
       />
     </div>
@@ -80,9 +86,9 @@ function NotesTab() {
   return (
     <textarea
       className="notes-tab"
-      aria-label="Notes"
+      aria-label={t('Notes')}
       value={notes}
-      placeholder={'Requirements, numbers and assumptions.\n\nVolume: \nLatency: \nWho reads it: \nWhat can go wrong: '}
+      placeholder={t('Requirements, numbers and assumptions.\n\nVolume: \nLatency: \nWho reads it: \nWhat can go wrong: ')}
       onChange={(e) => setPractice({ notes: e.target.value })}
     />
   )
@@ -101,14 +107,10 @@ function ChecklistTab({ onDecision }: { onDecision: () => void }) {
       {CHECK_GROUPS.map((g) => ({ ...g, items: checks.filter((c) => c.group === g.id) })).map((g) => (
         <section key={g.id}>
           <h3>
-            {g.title}{' '}
-            {g.id !== 'extra' && g.items.length > 0 && (
-              <span>
-                {g.items.filter((c) => c.ok).length} of {g.items.length}
-              </span>
-            )}
+            {t(g.title)}{' '}
+            {g.id !== 'extra' && g.items.length > 0 && <span>{t('{n} of {all}', { n: g.items.filter((c) => c.ok).length, all: g.items.length })}</span>}
           </h3>
-          {g.hint && <p className="hint">{g.items.length ? g.hint : 'They show up as you draw.'}</p>}
+          {g.hint && <p className="hint">{g.items.length ? t(g.hint) : t('They show up as you draw.')}</p>}
           <ul>
             {g.items.map((c) => (
               <li key={c.id} className={c.ok ? 'is-ok' : ''}>
@@ -139,7 +141,7 @@ function ChecklistTab({ onDecision }: { onDecision: () => void }) {
                     setTimeout(() => document.querySelector('.aspect.is-open')?.scrollIntoView({ block: 'nearest' }), 50)
                   }}
                 >
-                  {c.ok ? <CircleCheck size={15} aria-label="Done" /> : <Circle size={15} aria-label={g.id === 'extra' ? 'Not used' : 'Missing'} />}
+                  {c.ok ? <CircleCheck size={15} aria-label={t('Done')} /> : <Circle size={15} aria-label={g.id === 'extra' ? t('Not used') : t('Missing')} />}
                   <span>
                     {c.text}
                     {c.count && <> <b>{c.count}</b></>}
@@ -151,16 +153,16 @@ function ChecklistTab({ onDecision }: { onDecision: () => void }) {
           </ul>
         </section>
       ))}
-      <p className="hint">This only checks what is on the board, not whether the design is right. If something does not apply, say so in your own words and it counts.</p>
+      <p className="hint">{t('This only checks what is on the board, not whether the design is right.')} {t('If something does not apply, say so in your own words and it counts.')}</p>
     </div>
   )
 }
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'prompt', label: 'Prompt' },
-  { id: 'notes', label: 'Notes' },
-  { id: 'volume', label: 'Volume' },
-  { id: 'checklist', label: 'Checklist' },
+  { id: 'prompt', label: tk('Prompt') },
+  { id: 'notes', label: tk('Notes') },
+  { id: 'volume', label: tk('Volume') },
+  { id: 'checklist', label: tk('Checklist') },
 ]
 
 type Props = { tab: Tab | null; setTab: (t: Tab | null) => void; clock: Clock; onDecision: () => void }
@@ -169,19 +171,19 @@ export function PracticePanel({ tab, setTab, clock, onDecision }: Props) {
   const minutes = useBoard((s) => s.practice.minutes)
   const { setPractice } = useBoard.getState()
   return (
-    <section className={`practice ${tab ? 'is-open' : ''}`} aria-label="Practice">
+    <section className={`practice ${tab ? 'is-open' : ''}`} aria-label={t('Practice')}>
       {tab && <Splitter side="bottom" />}
       <div className="practice-bar">
         <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(tab === t.id ? null : t.id)}>
-              {t.label}
+          {TABS.map((which) => (
+            <button key={which.id} type="button" role="tab" aria-selected={tab === which.id} onClick={() => setTab(tab === which.id ? null : which.id)}>
+              {t(which.label)}
             </button>
           ))}
         </div>
         <div className="clock">
           <select
-            aria-label="Session length"
+            aria-label={t('Session length')}
             value={minutes}
             onChange={(e) => {
               const m = Number(e.target.value)
@@ -196,14 +198,14 @@ export function PracticePanel({ tab, setTab, clock, onDecision }: Props) {
             ))}
           </select>
           <output aria-live="off" className={clock.left < 0 ? 'is-over' : clock.left <= 300 ? 'is-low' : ''}>{formatClock(clock.left)}</output>
-          <button type="button" className="icon" aria-label={clock.running ? 'Pause timer' : 'Start timer'} onClick={clock.toggle}>
+          <button type="button" className="icon" aria-label={clock.running ? t('Pause timer') : t('Start timer')} onClick={clock.toggle}>
             {clock.running ? <Pause size={15} /> : <Play size={15} />}
           </button>
-          <button type="button" className="icon" aria-label="Reset timer" onClick={() => clock.reset()}>
+          <button type="button" className="icon" aria-label={t('Reset timer')} onClick={() => clock.reset()}>
             <RotateCcw size={15} />
           </button>
         </div>
-        <button type="button" className="icon" aria-label={tab ? 'Close panel' : 'Open panel'} onClick={() => setTab(tab ? null : 'prompt')}>
+        <button type="button" className="icon" aria-label={tab ? t('Close panel') : t('Open panel')} onClick={() => setTab(tab ? null : 'prompt')}>
           {tab ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </button>
       </div>

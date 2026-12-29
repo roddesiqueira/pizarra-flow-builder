@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 export const PERIODS = { second: 1, minute: 60, hour: 3600, day: 86_400 } as const
 export const SIZES = { B: 1, KB: 1e3, MB: 1e6 } as const
 export type Volume = { count: string; per: keyof typeof PERIODS; size: string; unit: keyof typeof SIZES; peak: string }
@@ -48,8 +50,9 @@ export function volumeOf(v: Volume) {
   }
 }
 
-const WRITTEN = /(?:^| · )[\d.]+[kMBT]? events\/s(?: · [\d.]+ [KMGTPE]?B\/s)?$/
+/** In either language: a board can be gone on with in the other one. */
+const WRITTEN = /(?:^| · )[\d.]+[kMBT]? (?:events|eventos)\/s(?: · [\d.]+ [KMGTPE]?B\/s)?$/
 
 /** The label of an arrow with its volume: in place of the one it had, and after anything else written there. */
 export const withVolume = (label: string, { events, speed }: { events: string; speed: string }) =>
-  [label.trim().replace(WRITTEN, ''), `${events.replace('/s', ' events/s')} · ${speed}`].filter(Boolean).join(' · ')
+  [label.trim().replace(WRITTEN, ''), `${events.replace('/s', ` ${t('events/s')}`)} · ${speed}`].filter(Boolean).join(' · ')

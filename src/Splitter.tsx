@@ -1,10 +1,11 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { t, tk } from './i18n'
 
 export type PanelSide = 'left' | 'right' | 'bottom'
 
 const KEY = 'pizarra:panels'
 const MIN: Record<PanelSide, number> = { left: 180, right: 220, bottom: 120 }
-const NAME: Record<PanelSide, string> = { left: 'Left panel', right: 'Right panel', bottom: 'Practice panel' }
+const NAME: Record<PanelSide, string> = { left: tk('Left panel'), right: tk('Right panel'), bottom: tk('Practice panel') }
 /** Same limits as the grid in styles.css: what the toolbar needs, and a strip of canvas above the bottom panel. */
 const MAIN_MIN = 540
 const ABOVE_BOTTOM = 264
@@ -90,12 +91,12 @@ export function Splitter({ side }: { side: PanelSide }) {
       className={`splitter splitter-${side} ${dragging ? 'is-dragging' : ''}`}
       role="separator"
       tabIndex={0}
-      aria-label={`Resize: ${NAME[side]}`}
+      aria-label={t('Resize: {panel}', { panel: t(NAME[side]) })}
       aria-orientation={vertical ? 'vertical' : 'horizontal'}
       aria-valuenow={size}
       aria-valuemin={MIN[side]}
       aria-valuemax={Math.max(size, limit(side))}
-      title="Drag to resize. Double-click to reset."
+      title={t('Drag to resize. Double-click to reset.')}
       // The keyboard stays where it was, and no text gets selected on the way.
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {

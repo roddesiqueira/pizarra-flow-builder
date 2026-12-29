@@ -78,6 +78,7 @@ export function KindIcon({ kind, icon, size = 20 }: { kind: Kind; icon?: string;
 }
 
 /** Marks the components that are Databricks products. */
+/* The words of `ICON_CHOICES` are translated where they are shown. */
 export const DatabricksMark = ({ size }: { size: number }) => <Icon name="databricks" size={size} label="Databricks" />
 
 export const AspectIcon = ({ id, size, label }: { id: AspectId; size: number; label?: string }) => (

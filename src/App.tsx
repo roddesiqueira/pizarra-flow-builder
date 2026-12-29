@@ -10,10 +10,11 @@ import { Appearance } from './Appearance'
 import { ArrowMarkers, ArrowWays, edgeTypes, LitContext } from './edges'
 import { exportJson, exportMarkdown, exportPng } from './exporting'
 import { GuideLines } from './GuideLines'
+import { LANGS, type Lang, language, setLanguage, t, tParts } from './i18n'
 import { Inspector } from './Inspector'
 import { Legend } from './Legend'
 import { keys } from './keys'
-import { type CatalogItem, createNode, DEFAULT_SIZE, facing, type BoardEdge, type BoardNode, PIPELINE, rectOf, SHAPE, stackZones } from './model'
+import { type CatalogItem, createNode, DEFAULT_SIZE, facing, type BoardEdge, type BoardNode, offered, PIPELINE, rectOf, SHAPE, stackZones } from './model'
 import { nodeTypes } from './nodes'
 import { DRAG_TYPE, dragging, Palette } from './Palette'
 import { PipelineMenu } from './PipelineMenu'
@@ -28,7 +29,8 @@ import { Stages } from './Stages'
 import { useBoard } from './store'
 import { type Lit, litZone, traceOf, zonesInOrder } from './walk'
 
-const SHORTCUTS: [string, string][] = [
+/** In English: they are translated where they are shown. */
+export const SHORTCUTS: [string, string][] = [
   ['/', 'Add a component by name'],
   ['Right-click or double-click', 'Add a component right there'],
   ['Drag an arrow to empty space', 'Add the next component, already connected. Arrows can also leave from the top and the bottom'],
@@ -296,7 +298,7 @@ function Workspace() {
     try {
       await exportPng()
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'The image could not be exported.')
+      setMessage(e instanceof Error ? e.message : t('The image could not be exported.'))
     } finally {
       setExporting(false)
     }
@@ -375,7 +377,7 @@ function Workspace() {
       const quickItem = /^[1-6]$/.test(key) ? PIPELINE[Number(key) - 1] : undefined
       if (quickItem) {
         e.preventDefault()
-        addInView(quickItem)
+        addInView(offered(quickItem))
         return
       }
       const onButton = e.target instanceof HTMLElement && e.target.closest('button, a, summary, #appearance')
@@ -423,7 +425,7 @@ function Workspace() {
   }, [message])
 
   useEffect(() => {
-    document.title = `${name || 'Untitled board'} · Pizarra - Flow Builder`
+    document.title = `${name || t('Untitled board')} · Pizarra - Flow Builder`
   }, [name])
 
   const valid = (c: Connection | BoardEdge) => {
@@ -476,27 +478,34 @@ function Workspace() {
           <span className="slash">/</span>
           <input
             className="board-name"
-            aria-label="Board name"
+            aria-label={t('Board name')}
             value={name}
-            placeholder="Untitled board"
+            placeholder={t('Untitled board')}
             onChange={(e) => store.setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
           <span className={`save save-${save}`} role="status">
             {save === 'error' ? <CloudAlert size={16} /> : <Cloud size={16} />}
-            {save === 'saved' ? 'Saved' : save === 'saving' ? 'Saving…' : 'Not saved: browser storage is full or blocked'}
+            {save === 'saved' ? t('Saved') : save === 'saving' ? t('Saving…') : t('Not saved: browser storage is full or blocked')}
           </span>
           <div className="spacer" />
-          <button type="button" className="ghost" title="A picture of the board" onClick={runExport} disabled={exporting}>
-            <Image size={15} /> {exporting ? 'Exporting…' : 'PNG'}
+          <button type="button" className="ghost" title={t('A picture of the board')} onClick={runExport} disabled={exporting}>
+            <Image size={15} /> <span>{exporting ? t('Exporting…') : 'PNG'}</span>
           </button>
-          <button type="button" className="ghost" title="The board as a file that can be opened again" onClick={exportJson}>
-            <FileJson size={15} /> JSON
+          <button type="button" className="ghost" title={t('The board as a file that can be opened again')} onClick={exportJson}>
+            <FileJson size={15} /> <span>JSON</span>
           </button>
-          <button type="button" className="ghost" title="The design as a document: components, decisions and what the checklist still misses" disabled={!nodes.length} onClick={exportMarkdown}>
-            <FileText size={15} /> Doc
+          <button type="button" className="ghost" title={t('The design as a document: components, decisions and what the checklist still misses')} disabled={!nodes.length} onClick={exportMarkdown}>
+            <FileText size={15} /> <span>{t('Doc')}</span>
           </button>
-          <button type="button" className="round" aria-label="Shortcuts" aria-expanded={help} onClick={() => setHelp(!help)}>
+          <select className="lang" aria-label={t('Language')} title={t('Language')} value={language()} onChange={(e) => setLanguage(e.target.value as Lang)}>
+            {LANGS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="round" aria-label={t('Shortcuts')} aria-expanded={help} onClick={() => setHelp(!help)}>
             <CircleHelp size={18} />
           </button>
         </header>
@@ -508,36 +517,36 @@ function Workspace() {
       <main>
         {!present && (
           <div className="toolbar">
-            <button type="button" className="icon" aria-pressed={left} aria-label="Left panel" title="Left panel" onClick={() => setLeft(!left)}>
+            <button type="button" className="icon" aria-pressed={left} aria-label={t('Left panel')} title={t('Left panel')} onClick={() => setLeft(!left)}>
               <PanelLeft size={17} />
             </button>
             <div className="tool-group">
-              <button type="button" className="icon" aria-label="Undo" title={keys('Undo (⌘Z)')} disabled={!canUndo} onClick={store.undo}>
+              <button type="button" className="icon" aria-label={t('Undo')} title={keys(t('Undo (⌘Z)'))} disabled={!canUndo} onClick={store.undo}>
                 <Undo2 size={17} />
               </button>
-              <button type="button" className="icon" aria-label="Redo" title={keys('Redo (⇧⌘Z)')} disabled={!canRedo} onClick={store.redo}>
+              <button type="button" className="icon" aria-label={t('Redo')} title={keys(t('Redo (⇧⌘Z)'))} disabled={!canRedo} onClick={store.redo}>
                 <Redo2 size={17} />
               </button>
               <i />
-              <button type="button" className="icon" aria-label="Add a zone" title="Add a zone" onClick={() => addInView({ kind: 'zone', label: 'Zone' })}>
+              <button type="button" className="icon" aria-label={t('Add a zone')} title={t('Add a zone')} onClick={() => addInView({ kind: 'zone', label: 'Zone' })}>
                 <SquareDashed size={17} />
               </button>
-              <button type="button" className="icon" aria-label="Add a note" title="Add a note" onClick={() => addInView({ kind: 'note', label: 'Note' })}>
+              <button type="button" className="icon" aria-label={t('Add a note')} title={t('Add a note')} onClick={() => addInView({ kind: 'note', label: 'Note' })}>
                 <StickyNote size={17} />
               </button>
               <i />
-              <button type="button" className="icon" aria-pressed={look.decisions} aria-label="Show decisions on the board" title="Show decisions on the board" onClick={() => store.setLook({ decisions: !look.decisions })}>
+              <button type="button" className="icon" aria-pressed={look.decisions} aria-label={t('Show decisions on the board')} title={t('Show decisions on the board')} onClick={() => store.setLook({ decisions: !look.decisions })}>
                 <Tags size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={zonesCarry} aria-label="Zones move their content" title={zonesCarry ? 'Zones move their content: on' : 'Zones move their content: off'} onClick={store.toggleZonesCarry}>
+              <button type="button" className="icon" aria-pressed={zonesCarry} aria-label={t('Zones move their content')} title={zonesCarry ? t('Zones move their content: on') : t('Zones move their content: off')} onClick={store.toggleZonesCarry}>
                 <Group size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={following} aria-label="Follow the data" title="Follow the data through the selected component (F)" onClick={store.toggleFollowing}>
+              <button type="button" className="icon" aria-pressed={following} aria-label={t('Follow the data')} title={t('Follow the data through the selected component (F)')} onClick={store.toggleFollowing}>
                 <Waypoints size={17} />
               </button>
             </div>
             <div className="tool-end">
-              <button type="button" className="icon" aria-label="Present" title="Present (P)" disabled={!nodes.length} onClick={startPresenting}>
+              <button type="button" className="icon" aria-label={t('Present')} title={t('Present (P)')} disabled={!nodes.length} onClick={startPresenting}>
                 <Presentation size={17} />
               </button>
               <button
@@ -548,7 +557,7 @@ function Workspace() {
                   if (!clock.running && !tab) setTab('prompt')
                 }}
               >
-                {clock.running ? `Pause ${formatClock(clock.left)}` : clock.left < minutes * 60 ? 'Resume' : 'Start practice'}
+                {clock.running ? t('Pause {clock}', { clock: formatClock(clock.left) }) : clock.left < minutes * 60 ? t('Resume') : t('Start practice')}
               </button>
               <button
                 ref={stylingButton}
@@ -557,13 +566,13 @@ function Workspace() {
                 aria-pressed={styling}
                 aria-expanded={styling}
                 aria-controls="appearance"
-                aria-label="Board appearance"
-                title="Board appearance"
+                aria-label={t('Board appearance')}
+                title={t('Board appearance')}
                 onClick={() => (styling ? closeStyling() : setStyling(true))}
               >
                 <Brush size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={right} aria-label="Right panel" title="Right panel" onClick={() => setRight(!right)}>
+              <button type="button" className="icon" aria-pressed={right} aria-label={t('Right panel')} title={t('Right panel')} onClick={() => setRight(!right)}>
                 <PanelRight size={17} />
               </button>
             </div>
@@ -704,20 +713,20 @@ function Workspace() {
             <div className="follow" role="status">
               {origin && trace ? (
                 <span>
-                  <strong>{origin.data.label.split('\n')[0] || 'Unnamed'}</strong>{' '}
-                  {trace.before.size + trace.after.size ? `${trace.before.size} before it · ${trace.after.size} after it` : 'is not connected to anything'}
+                  <strong>{origin.data.label.split('\n')[0] || t('Unnamed')}</strong>{' '}
+                  {trace.before.size + trace.after.size ? t('{before} before it · {after} after it', { before: trace.before.size, after: trace.after.size }) : t('is not connected to anything')}
                 </span>
               ) : (
-                <span>Select a component to see what comes before and after it</span>
+                <span>{t('Select a component to see what comes before and after it')}</span>
               )}
-              <button type="button" className="icon" aria-label="Stop following the data" title="Stop following the data (F)" onClick={store.toggleFollowing}>
+              <button type="button" className="icon" aria-label={t('Stop following the data')} title={t('Stop following the data (F)')} onClick={store.toggleFollowing}>
                 <X size={15} />
               </button>
             </div>
           )}
           {present && (
             <Presenter
-              title={shown ? shown.data.label || shown.data.sub || 'Zone' : name || 'The whole design'}
+              title={shown ? shown.data.label || shown.data.sub || t('Zone') : name || t('The whole design')}
               step={step}
               steps={zones.length + 1}
               clock={clock.running ? formatClock(clock.left) : null}
@@ -728,11 +737,9 @@ function Workspace() {
           {look.legend && <Legend />}
           {nodes.length === 0 && !present && (
             <div className="empty">
-              <h1>Start with where the data comes from</h1>
-              <p>
-                Press <kbd>1</kbd> for a source, or right-click anywhere to add a component.
-              </p>
-              <p>Point at it and drag from one of its edges to connect the next one.</p>
+              <h1>{t('Start with where the data comes from')}</h1>
+              <p>{tParts('Press {key} for a source, or right-click anywhere to add a component.', { key: <kbd key="key">1</kbd> })}</p>
+              <p>{t('Point at it and drag from one of its edges to connect the next one.')}</p>
             </div>
           )}
         </div>
@@ -771,13 +778,13 @@ function Workspace() {
         />
       )}
       {help && (
-        <div className="help" role="dialog" aria-label="Shortcuts" tabIndex={0}>
-          <h2>Shortcuts</h2>
+        <div className="help" role="dialog" aria-label={t('Shortcuts')} tabIndex={0}>
+          <h2>{t('Shortcuts')}</h2>
           <dl>
             {SHORTCUTS.map(([k, what]) => (
               <div key={k}>
-                <dt>{keys(k)}</dt>
-                <dd>{keys(what)}</dd>
+                <dt>{keys(t(k))}</dt>
+                <dd>{keys(t(what))}</dd>
               </div>
             ))}
           </dl>

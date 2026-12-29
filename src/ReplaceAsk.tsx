@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useClickAway } from './clickAway'
+import { t } from './i18n'
 import type { CatalogItem } from './model'
 import { useBoard } from './store'
 
@@ -39,15 +40,15 @@ export function ReplaceAsk({ asked, onReplace, onAdd, onClose }: Props) {
       }}
     >
       <strong id="replace-title">
-        Replace {name ? `“${name}”` : 'this component'} with {asked.item.label}?
+        {t('Replace {old} with {new}?', { old: name ? `“${name}”` : t('this component'), new: asked.item.label })}
       </strong>
-      <p id="replace-what">It keeps its arrows, text and decisions.</p>
+      <p id="replace-what">{t('It keeps its arrows, text and decisions.')}</p>
       <div>
         <button type="button" className="primary" autoFocus onClick={onReplace}>
-          Replace
+          {t('Replace')}
         </button>
         <button type="button" className="ghost" onClick={onAdd}>
-          Add separately
+          {t('Add separately')}
         </button>
       </div>
     </div>
