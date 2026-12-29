@@ -19,6 +19,7 @@ import { alternatives, dataAs, differs } from './replace'
 import { ABOUT, NOUNS, reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
 import { flushSave, toBackup, toBoard, useBoard } from './store'
+import { suggestionsFor } from './suggest'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
 import { litZone, traceOf, zonesInOrder } from './walk'
 
@@ -1309,7 +1310,7 @@ describe('small parts', () => {
 
     it('asks only what applies, and describes everything it asks', () => {
       const ids = (nodes: BoardNode[], edges: BoardEdge[]) => reviewBoard(nodes, edges, {}).filter((c) => c.aspect).map((c) => c.id)
-      const always = ['quality', 'access', 'alerting', 'parallelism', 'history', 'retention']
+      const always = ['quality', 'access', 'alerting', 'parallelism', 'history', 'retention', 'audit']
       expect(ids([], [])).toEqual(always)
       const nodes = [at('source', 'a', 0, 0), at('transform', 't', 300, 0), at('storage', 'b', 600, 0), at('consumer', 'c', 900, 0)]
       const edges = [link('a', 't'), link('t', 'b'), link('b', 'c')]
@@ -1670,6 +1671,7 @@ describe('the Spanish interface', () => {
     'App', 'PostgreSQL', 'Clickstream', 'CSV · JSON', 'Declarative Pipeline', 'Structured Streaming', 'S3 · ADLS · GCS', 'Delta Lake',
     'Apache Iceberg', 'Apache Hudi', 'Redis', 'SQL Warehouse', 'Expectations', 'Lakeflow Job', 'CDC',
     '< 1 s', '< 1 min', '< 15 min', '< 1 h', '< 24 h',
+    '_ingested_at', '_source_file', '_batch_id', '_updated_at', '_is_deleted',
   ])
 
   it('has every text of the interface in Spanish', () => {
@@ -1756,5 +1758,120 @@ describe('the Spanish interface', () => {
     // Writing it again replaces it, in whichever language it was written.
     expect(withVolume(`Clics · ${written}`, { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
     expect(withVolume('Clics · 80k events/s · 120 MB/s', { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
+  })
+})
+
+describe('what is usual for a piece', () => {
+  const item = (label: string) => CATALOG.flatMap((g) => g.items).find((i) => i.label === label)!
+  const made = (label: string, id = label) => ({ ...createNode(item(label), { x: 0, y: 0 }), id })
+  const stream = (e: BoardEdge): BoardEdge => ({ ...e, data: { ...e.data!, mode: 'stream' } })
+  const options = (target: BoardNode | BoardEdge, nodes: BoardNode[] = [], edges: BoardEdge[] = []) =>
+    suggestionsFor(target, nodes, edges)?.items.map((s) => `${s.aspect}: ${s.option}`) ?? []
+
+  it('goes by its layer, its kind and the icon it came with', () => {
+    expect(options(made('Bronze table'))).toEqual(['load: Append', 'history: Append-only log', 'audit: _ingested_at', 'audit: _source_file'])
+    expect(options(made('Silver table'))).toEqual(['load: Merge / upsert', 'quality: Not null', 'quality: Unique key', 'audit: _updated_at'])
+    expect(suggestionsFor(made('Gold table'), [], [])?.what).toBe('a gold table')
+    expect(options(made('File drop'))).toEqual(['schedule: File arrival'])
+    expect(options(made('Kafka topic'))).toEqual(['delivery: At least once', 'delivery: Ordered by key'])
+    expect(options(made('Zone'))).toEqual([])
+    expect(options(made('Storage'))).toEqual([])
+    // A table keeps its layer when it is given a name of its own.
+    const named = made('Bronze table')
+    expect(options({ ...named, data: { ...named.data, label: 'orders_raw' } })).toHaveLength(4)
+  })
+
+  it('only offers options that the decisions have', () => {
+    for (const { items } of CATALOG) {
+      for (const i of items) {
+        for (const s of suggestionsFor(createNode(i, { x: 0, y: 0 }), [], [])?.items ?? []) expect(ASPECTS.find((a) => a.id === s.aspect)!.options).toContain(s.option)
+      }
+    }
+  })
+
+  it('looks at the arrows too', () => {
+    const [files, step] = [made('File drop', 'files'), made('Transform', 'step')]
+    const arrow = link('files', 'step')
+    expect(options(arrow, [files, step], [arrow])).toEqual(['schedule: File arrival'])
+    expect(options(stream(arrow), [files, step], [arrow])).toEqual(['schedule: Continuous', 'delivery: At least once'])
+    expect(suggestionsFor(step, [files, step], [arrow])?.what).toBe('a batch step')
+    expect(suggestionsFor(step, [files, step], [stream(arrow)])?.what).toBe('a streaming step')
+  })
+
+  it('leaves out what is written already, and what was decided otherwise', () => {
+    const table = made('Bronze table')
+    const withAspects = (aspects: BoardNode['data']['aspects']) => ({ ...table, data: { ...table.data, aspects } })
+    expect(options(withAspects({ load: { picks: ['Append'], note: '' } }))).toEqual(['history: Append-only log', 'audit: _ingested_at', 'audit: _source_file'])
+    expect(options(withAspects({ audit: { picks: ['_ingested_at'], note: '' } }))).toContain('audit: _source_file')
+    expect(options(withAspects({ load: { picks: ['Full refresh'], note: '' } }))).not.toContain('load: Append')
+    expect(options(withAspects({ load: { picks: [], note: 'truncate and load' } }))).not.toContain('load: Append')
+  })
+
+  it('writes several down in one step', () => {
+    const table = made('Bronze table', 'b')
+    s().addNode(table)
+    s().addPicks('b', suggestionsFor(table, [], [])!.items)
+    const written = () => s().nodes.find((n) => n.id === 'b')!.data.aspects
+    expect(written()).toEqual({
+      load: { picks: ['Append'], note: '' },
+      history: { picks: ['Append-only log'], note: '' },
+      audit: { picks: ['_ingested_at', '_source_file'], note: '' },
+    })
+    expect(suggestionsFor(s().nodes[0]!, s().nodes, [])).toBeNull()
+    s().undo()
+    expect(written()).toEqual({})
+    flushSave()
+  })
+})
+
+describe('decisions copied from one piece to others', () => {
+  // They stay copied from one board to the next, as with what goes on the clipboard.
+  beforeEach(() => useBoard.setState({ copiedAspects: null }))
+
+  it('are written on every piece they are pasted on, over the same decisions only', () => {
+    s().addNode(at('storage', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0))
+    s().addNode(at('storage', 'c', 600, 0))
+    s().connect({ source: 'a', target: 'b', sourceHandle: null, targetHandle: null })
+    const arrow = s().edges[0]!.id
+    s().setAspect('a', 'retention', { picks: ['90 days'], note: '' })
+    s().setAspect('a', 'load', { picks: ['Append'], note: 'nightly' })
+    s().setAspect('b', 'load', { picks: ['Full refresh'], note: '' })
+    s().setAspect('b', 'access', { picks: ['Table grants'], note: '' })
+    const of = (id: string) => [...s().nodes, ...s().edges].find((x) => x.id === id)!.data!.aspects
+
+    expect(s().copiedAspects).toBeNull()
+    s().pasteAspects(['b'])
+    expect(of('b').retention).toBeUndefined()
+
+    s().copyAspects('a')
+    s().pasteAspects(['b', 'c', arrow])
+    expect(of('b')).toEqual({ load: { picks: ['Append'], note: 'nightly' }, access: { picks: ['Table grants'], note: '' }, retention: { picks: ['90 days'], note: '' } })
+    expect(of('c')).toEqual(of('a'))
+    expect(of(arrow)).toEqual(of('a'))
+    // One step back takes it off all of them.
+    s().undo()
+    expect(of('c')).toEqual({})
+    expect(of('b').load).toEqual({ picks: ['Full refresh'], note: '' })
+
+    // What was pasted is a copy of its own.
+    s().pasteAspects(['c'])
+    s().setAspect('c', 'load', { picks: ['Merge / upsert'], note: '' })
+    expect(of('a').load).toEqual({ picks: ['Append'], note: 'nightly' })
+    expect(s().copiedAspects!.load).toEqual({ picks: ['Append'], note: 'nightly' })
+    flushSave()
+  })
+
+  it('copies nothing from a piece without decisions, and does nothing when all is there already', () => {
+    s().addNode(at('storage', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0))
+    s().copyAspects('b')
+    expect(s().copiedAspects).toBeNull()
+    s().setAspect('a', 'load', { picks: ['Append'], note: '' })
+    s().copyAspects('a')
+    const steps = s().past.length
+    s().pasteAspects(['a'])
+    expect(s().past.length).toBe(steps)
+    flushSave()
   })
 })

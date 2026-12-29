@@ -232,6 +232,31 @@ export const ES: Record<string, string> = {
   'For this arrow.': 'Para esta flecha.',
   'For everything inside this zone.': 'Para todo lo que hay dentro de esta zona.',
   'For this component.': 'Para esta pieza.',
+  Suggested: 'Recomendado',
+  'Usual for {what}.': 'Lo habitual en {what}.',
+  'Add all': 'Añadir todo',
+  'a bronze table': 'una tabla bronze',
+  'a silver table': 'una tabla silver',
+  'a gold table': 'una tabla gold',
+  'a source of files': 'una fuente de archivos',
+  'a source of events': 'una fuente de eventos',
+  'an application database': 'una base de datos de aplicación',
+  'a queue': 'una cola',
+  'a streaming step': 'un paso en streaming',
+  'an orchestrator': 'un orquestador',
+  'a step that loads files': 'un paso que carga archivos',
+  'a batch step': 'un paso batch',
+  monitoring: 'la monitorización',
+  'access control': 'el control de acceso',
+  'a quality check': 'un control de calidad',
+  'a dashboard': 'un dashboard',
+  'a stream': 'un stream',
+  'an arrow that brings files': 'una flecha que trae archivos',
+  'Copy the decisions': 'Copiar las decisiones',
+  'Copy the decisions (⌥⌘C)': 'Copiar las decisiones (⌥⌘C)',
+  'Paste the copied decisions': 'Pegar las decisiones copiadas',
+  'Paste the copied decisions (⌥⌘V)': 'Pegar las decisiones copiadas (⌥⌘V)',
+  'The copied decisions can be pasted on everything selected.': 'Las decisiones copiadas se pueden pegar en todo lo seleccionado.',
   'Select a component, an arrow or a zone to write down {decision}.': 'Selecciona una pieza, una flecha o una zona para anotar {decision}.',
   'Select a component, an arrow or a zone to see its own settings and decisions.': 'Selecciona una pieza, una flecha o una zona para ver sus ajustes y decisiones.',
 
@@ -366,6 +391,7 @@ export const ES: Record<string, string> = {
   'How it copes with more data, and where it would get stuck.': 'Cómo aguanta más datos y dónde se atascaría.',
   'Whether you can tell what the data looked like last month.': 'Si puedes saber cómo era el dato el mes pasado.',
   'How long the data is kept, and what happens to it afterwards.': 'Cuánto tiempo se guarda el dato y qué pasa con él después.',
+  'Columns that tell where each row came from and when it changed.': 'Columnas que dicen de dónde vino cada fila y cuándo cambió.',
 
   /* ---------- the design as a document ---------- */
   'Stage: {name}': 'Etapa: {name}',
@@ -419,6 +445,7 @@ export const ES: Record<string, string> = {
   'Select everything': 'Selecciona todo',
   'Copy, cut and paste, also between boards and browser tabs': 'Copiar, cortar y pegar, también entre tableros y pestañas del navegador',
   'Undo and redo': 'Deshacer y rehacer',
+  'Copy the decisions of one piece and paste them on the selected ones': 'Copia las decisiones de una pieza y las pega en las seleccionadas',
 
   /* ---------- decisions ---------- */
   Schedule: 'Planificación',
@@ -504,6 +531,8 @@ export const ES: Record<string, string> = {
   'Column masks': 'Máscaras de columna',
   'PII tags': 'Etiquetas PII',
   'Service principal': 'Service principal',
+  'Audit columns': 'Columnas de auditoría',
+  'What does each row say about where it came from and when it changed?': '¿Qué dice cada fila de dónde vino y de cuándo cambió?',
 
   /* ---------- the catalogue: groups, names and details ---------- */
   Sources: 'Fuentes',

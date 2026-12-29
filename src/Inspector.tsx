@@ -1,4 +1,4 @@
-import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown } from 'lucide-react'
+import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, Plus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { t, tk, tParts } from './i18n'
 import { AspectIcon, ICON_CHOICES, KindIcon, ShapeIcon } from './icons'
@@ -7,8 +7,10 @@ import {
   ASPECT_BY_ID, type AspectDef, type Aspects, ASPECTS, aspectSummary, type BoardEdge, type BoardNode, type FlowMode, TINTS,
   CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, KIND_NAMES, pickedColour, type Tint,
 } from './model'
+import { keys } from './keys'
 import { SHAPE_NAME } from './shapes'
 import { useBoard } from './store'
+import { suggestionsFor } from './suggest'
 
 const TINT_NAMES: Record<Tint, string> = {
   grey: tk('Grey'), bronze: tk('Bronze'), silver: tk('Silver'), gold: tk('Gold'), amber: tk('Amber'), green: tk('Green'), blue: tk('Blue'), pink: tk('Pink'), violet: tk('Violet'),
@@ -296,6 +298,51 @@ function AspectRow({ def, target, aspects }: { def: AspectDef; target: string | 
   )
 }
 
+/** What is usual for a piece like this one, to write down with one click. */
+function Suggested({ own, nodes, edges }: { own: BoardNode | BoardEdge; nodes: BoardNode[]; edges: BoardEdge[] }) {
+  const suggested = suggestionsFor(own, nodes, edges)
+  if (!suggested) return null
+  const { addPicks } = useBoard.getState()
+  return (
+    <div className="suggested" role="group" aria-label={t('Suggested')}>
+      <p>
+        <strong>{t('Suggested')}</strong> {t('Usual for {what}.', { what: t(suggested.what) })}
+        {suggested.items.length > 1 && (
+          <button type="button" className="link" onClick={(e) => { keepFocus(e); addPicks(own.id, suggested.items) }}>
+            {t('Add all')}
+          </button>
+        )}
+      </p>
+      <div className="chips">
+        {suggested.items.map((s) => (
+          <button key={`${s.aspect}:${s.option}`} type="button" onClick={(e) => { keepFocus(e); addPicks(own.id, [s]) }}>
+            <Plus size={12} aria-hidden /> {t(ASPECT_BY_ID[s.aspect].label)}: {t(s.option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Decisions go from one piece to others without writing them again. */
+function CopyDecisions({ from, onto }: { from?: BoardNode | BoardEdge; onto: string[] }) {
+  const copied = useBoard((s) => s.copiedAspects)
+  const { copyAspects, pasteAspects } = useBoard.getState()
+  const has = !!from && Object.keys(from.data?.aspects ?? {}).length > 0
+  return (
+    <div className="copy-decisions">
+      {from && (
+        <button type="button" className="icon" disabled={!has} aria-label={t('Copy the decisions')} title={keys(t('Copy the decisions (⌥⌘C)'))} onClick={() => copyAspects(from.id)}>
+          <Copy size={14} />
+        </button>
+      )}
+      <button type="button" className="icon" disabled={!copied} aria-label={t('Paste the copied decisions')} title={keys(t('Paste the copied decisions (⌥⌘V)'))} onClick={() => pasteAspects(onto)}>
+        <ClipboardPaste size={14} />
+      </button>
+    </div>
+  )
+}
+
 /** For a button that goes away when pressed: the keyboard stays in the panel. */
 const keepFocus = (e: { currentTarget: Element }) => e.currentTarget.closest<HTMLElement>('.inspector')?.focus({ preventScroll: true })
 
@@ -362,6 +409,7 @@ export function Inspector() {
   const edge = picked.length === 0 && pickedEdges.length === 1 ? pickedEdges[0]! : null
   const count = picked.length + pickedEdges.length
   const asked = useBoard((s) => s.asked)
+  const copied = useBoard((s) => !!s.copiedAspects)
   const { setAsked } = useBoard.getState()
   useEffect(() => {
     if (count) setAsked(null)
@@ -407,14 +455,27 @@ export function Inspector() {
         {edge && <EdgeFields key={edge.id} edge={edge} />}
         {own && (
           <section className="aspects">
-            <h3>{t('Decisions')}</h3>
+            <h3>
+              {t('Decisions')}
+              <CopyDecisions from={own} onto={[own.id]} />
+            </h3>
             <p className="hint">
               {own === edge ? t('For this arrow.') : own.type === 'zone' ? t('For everything inside this zone.') : t('For this component.')}
             </p>
             <Hidden of="decisions" />
+            <Suggested own={own} nodes={nodes} edges={edges} />
             <ul>
               {ASPECTS.map((a) => <AspectRow key={a.id} def={a} target={own.id} aspects={own.data?.aspects ?? {}} />)}
             </ul>
+          </section>
+        )}
+        {count > 1 && copied && (
+          <section className="aspects">
+            <h3>
+              {t('Decisions')}
+              <CopyDecisions onto={[...picked, ...pickedEdges].map((x) => x.id)} />
+            </h3>
+            <p className="hint">{t('The copied decisions can be pasted on everything selected.')}</p>
           </section>
         )}
         {count === 0 && (

@@ -34,6 +34,7 @@ export const ABOUT: Record<AspectId, string> = {
   parallelism: 'How it copes with more data, and where it would get stuck.',
   history: 'Whether you can tell what the data looked like last month.',
   retention: 'How long the data is kept, and what happens to it afterwards.',
+  audit: 'Columns that tell where each row came from and when it changed.',
 }
 /** What each question is asked of: one, and several. */
 export const NOUNS = {
@@ -41,7 +42,7 @@ export const NOUNS = {
   stream: ['stream', 'streams'], streaming: ['streaming step', 'streaming steps'],
 } satisfies Record<string, [one: string, many: string]>
 const ONCE: AspectId[] = ['quality', 'access', 'alerting']
-const EXTRA: AspectId[] = ['parallelism', 'history', 'retention']
+const EXTRA: AspectId[] = ['parallelism', 'history', 'retention', 'audit']
 
 const COMPONENTS = new Set(['source', 'transform', 'storage', 'quality', 'consumer', 'queue'])
 

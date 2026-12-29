@@ -13,6 +13,7 @@ import {
   type BoardEdge,
   type BoardNode,
   canTurn,
+  cleanAspects,
   contentOf,
   canReshape,
   type CardShape,
@@ -100,6 +101,13 @@ type State = {
   setLines: (line: EdgeLine) => void
   /** `target` is a node or an arrow; null is the whole design. */
   setAspect: (target: string | null, id: AspectId, value: AspectValue, tag?: string) => void
+  /** Writes several options down in one undo step, next to what is already there. */
+  addPicks: (target: string, picks: { aspect: AspectId; option: string }[]) => void
+  /** The decisions that were copied from a component, an arrow or a zone, to be written on others. */
+  copiedAspects: Aspects | null
+  copyAspects: (id: string) => void
+  /** On every one of these. A decision they already had gives way to the copied one; the rest stay. */
+  pasteAspects: (ids: string[]) => void
   removeSelected: () => void
   select: (ids: string[]) => void
   selectAll: () => void
@@ -582,6 +590,39 @@ export const useBoard = create<State>((set, get) => {
               ),
             },
       )
+    },
+    addPicks: (target, picks) => {
+      if (!picks.length) return
+      get().commit()
+      const write = (a: Aspects): Aspects => {
+        const next = { ...a }
+        for (const { aspect, option } of picks) {
+          const had = next[aspect] ?? { picks: [], note: '' }
+          if (!had.picks.includes(option)) next[aspect] = { ...had, picks: [...had.picks, option] }
+        }
+        return next
+      }
+      set((s) => ({
+        nodes: s.nodes.map((n) => (n.id === target ? { ...n, data: { ...n.data, aspects: write(n.data.aspects) } } : n)),
+        edges: s.edges.map((e) => (e.id === target ? { ...e, data: { ...e.data!, aspects: write(e.data!.aspects) } } : e)),
+      }))
+    },
+    copiedAspects: null,
+    copyAspects: (id) => {
+      const from = [...get().nodes, ...get().edges].find((x) => x.id === id)
+      const aspects = cleanAspects(from?.data?.aspects)
+      if (Object.keys(aspects).length) set({ copiedAspects: aspects })
+    },
+    pasteAspects: (ids) => {
+      const copied = get().copiedAspects
+      const onto = new Set(ids)
+      const takes = (x: BoardNode | BoardEdge) => onto.has(x.id) && !(x.type === 'note') && JSON.stringify({ ...x.data!.aspects, ...copied }) !== JSON.stringify(x.data!.aspects)
+      if (!copied || ![...get().nodes, ...get().edges].some(takes)) return
+      get().commit()
+      set((s) => ({
+        nodes: s.nodes.map((n) => (takes(n) ? { ...n, data: { ...n.data, aspects: { ...n.data.aspects, ...structuredClone(copied) } } } : n)),
+        edges: s.edges.map((e) => (takes(e) ? { ...e, data: { ...e.data!, aspects: { ...e.data!.aspects, ...structuredClone(copied) } } } : e)),
+      }))
     },
     removeSelected: () => {
       const { nodes, edges } = get()

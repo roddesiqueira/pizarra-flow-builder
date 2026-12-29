@@ -49,6 +49,7 @@ export const SHORTCUTS: [string, string][] = [
   ['⌘A', 'Select everything'],
   ['⌘D', 'Duplicate'],
   ['⌘C  ⌘X  ⌘V', 'Copy, cut and paste, also between boards and browser tabs'],
+  ['⌥⌘C  ⌥⌘V', 'Copy the decisions of one piece and paste them on the selected ones'],
   ['⌘Z  ⇧⌘Z', 'Undo and redo'],
   ['⌫', 'Delete'],
 ]
@@ -348,6 +349,14 @@ function Workspace() {
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()
       const s = useBoard.getState()
+      // By the key itself: with Alt, a Mac writes another letter.
+      if (mod && e.altKey && (e.code === 'KeyC' || e.code === 'KeyV')) {
+        const picked = [...s.nodes, ...s.edges].filter((x) => x.selected).map((x) => x.id)
+        if (e.code === 'KeyV') s.pasteAspects(picked)
+        else if (picked.length === 1) s.copyAspects(picked[0]!)
+        e.preventDefault()
+        return
+      }
       if (mod) {
         if (key === 'z') e.shiftKey ? s.redo() : s.undo()
         else if (key === 'y') s.redo()

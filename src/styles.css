@@ -375,7 +375,13 @@ textarea.node-text { border-top: 0; padding: 6px 10px 7px; outline-offset: -1.5p
 .all-lines { margin-top: -6px; color: var(--blue); text-align: left; }
 .all-lines:hover { text-decoration: underline; }
 .aspects { padding: 14px 0; }
-.aspects h3 { font-size: 13px; font-weight: 600; padding: 0 14px; }
+.aspects h3 { font-size: 13px; font-weight: 600; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.copy-decisions { display: flex; gap: 2px; margin-right: -6px; }
+.copy-decisions .icon:disabled { opacity: .35; }
+.suggested { margin: 0 14px 12px; padding: 9px 10px 10px; border: 1px dashed #a9d3f3; border-radius: 6px; background: var(--blue-soft); display: grid; gap: 8px; }
+.suggested p { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.suggested strong { color: var(--ink); font-weight: 600; }
+.suggested .link { margin-left: 6px; }
 .aspects > .hint { padding: 3px 14px 10px; }
 .aspect { border-top: 1px solid var(--line); }
 .aspects li:last-child { border-bottom: 1px solid var(--line); }

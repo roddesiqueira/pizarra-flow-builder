@@ -94,6 +94,7 @@ export type AspectId =
   | 'alerting'
   | 'quality'
   | 'access'
+  | 'audit'
 
 export type AspectValue = { picks: string[]; note: string }
 export type Aspects = Partial<Record<AspectId, AspectValue>>
@@ -172,6 +173,13 @@ export const ASPECTS: AspectDef[] = [
     label: 'Access control',
     question: 'Who can see it, and what is hidden from them?',
     options: ['Table grants', 'Row filters', 'Column masks', 'PII tags', 'Service principal'],
+  },
+  {
+    id: 'audit',
+    label: 'Audit columns',
+    question: 'What does each row say about where it came from and when it changed?',
+    // Names of columns: they are written the same in every language.
+    options: ['_ingested_at', '_source_file', '_batch_id', '_updated_at', '_is_deleted'],
   },
 ]
 
@@ -628,7 +636,8 @@ const obj = (v: unknown): Record<string, unknown> =>
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
   all.includes(v as T) ? (v as T) : fallback
 
-function cleanAspects(v: unknown): Aspects {
+/** Only the decisions there are, each with something in it. */
+export function cleanAspects(v: unknown): Aspects {
   const src = obj(v)
   const out: Aspects = {}
   for (const { id } of ASPECTS) {

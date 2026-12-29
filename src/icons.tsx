@@ -51,7 +51,7 @@ const PLAIN = { box: Square, note: StickyNote, zone: SquareDashed }
 const BY_ASPECT: Record<AspectId, IconName> = {
   schedule: 'calendarClock', freshness: 'clock', delivery: 'send', load: 'arrowInTable', parallelism: 'chip',
   history: 'tableClock', retention: 'trash', late: 'history', errors: 'refresh', alerting: 'notification', quality: 'shieldCheck',
-  access: 'lock',
+  access: 'lock', audit: 'fileDocument',
 }
 
 function Icon({ name, size, label }: { name: IconName; size: number; label?: string }) {
