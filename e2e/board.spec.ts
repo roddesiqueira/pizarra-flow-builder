@@ -284,3 +284,41 @@ test('repeats a selected pipeline for other names', async ({ page }) => {
   await page.locator('.react-flow__pane').press('ControlOrMeta+z')
   await expect(nodes(page)).toHaveCount(2)
 })
+
+test('moves the board when dragging inside a zone, and the zone only from its band', async ({ page }) => {
+  await page.locator('[title="Add Zone"]').first().click()
+  const zone = page.locator('.react-flow__node-zone')
+  await expect(zone).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  const view = () => page.locator('.react-flow__viewport').evaluate((el) => (el as HTMLElement).style.transform)
+  const place = () => zone.evaluate((el) => (el as HTMLElement).style.transform)
+  const box = (await zone.boundingBox())!
+  const [viewBefore, placeBefore] = [await view(), await place()]
+
+  // In the middle of it: the board moves, with the zone where it was on it.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40, { steps: 6 })
+  await page.mouse.up()
+  expect(await view()).not.toBe(viewBefore)
+  expect(await place()).toBe(placeBefore)
+
+  // By its upper band: the zone moves, and the board stays.
+  const viewAfter = await view()
+  const moved = (await zone.boundingBox())!
+  await page.mouse.move(moved.x + moved.width / 2, moved.y + 12)
+  await page.mouse.down()
+  await page.mouse.move(moved.x + moved.width / 2 + 50, moved.y + 52, { steps: 6 })
+  await page.mouse.up()
+  expect(await place()).not.toBe(placeBefore)
+  expect(await view()).toBe(viewAfter)
+  await expect(zone).toHaveClass(/selected/)
+
+  // A click inside leaves it, as on the empty board.
+  const last = (await zone.boundingBox())!
+  await page.mouse.click(last.x + last.width / 2, last.y + last.height / 2)
+  await expect(zone).not.toHaveClass(/selected/)
+  // And by its edge it is taken again.
+  await page.mouse.click(last.x + 4, last.y + last.height / 2)
+  await expect(zone).toHaveClass(/selected/)
+})

@@ -38,7 +38,7 @@ Cada push y cada pull request pasan las cuatro en GitHub Actions, y lo que llega
 - **Copiar decisiones**: los dos botones junto a **Decisiones**, o `⌥⌘C` y `⌥⌘V`, copian las de una pieza y las pegan en todas las seleccionadas.
 - **Columnas de auditoría**: una decisión más, para apuntar las que lleva una tabla (`_ingested_at`, `_source_file`…).
 - **Aspecto**: botón del pincel, junto al del panel derecho. Ordena el tablero, cambia todas las flechas a la vez y decide si rodean las piezas, muestra u oculta decisiones, columnas y detalles, baja los colores (solo capas o gris), pone una leyenda (sale también en el PNG) y ajusta la cuadrícula. Se guarda con cada tablero y no cambia el diseño.
-- **Zonas**: se mueven solas. Con el interruptor de la barra (o del panel de la zona) arrastran su contenido.
+- **Zonas**: se seleccionan y se mueven desde su franja superior o su borde; arrastrar por dentro mueve el tablero, igual que en un hueco vacío. Se mueven solas. Con el interruptor de la barra (o del panel de la zona) arrastran su contenido.
 - **Colores**: una tabla con bronze, silver o gold en el nombre toma el color de su capa. El color de cualquier pieza se cambia en su panel, también el de varias seleccionadas a la vez; **Auto** le devuelve el suyo.
 - **Paneles**: arrastra su borde para cambiar el tamaño; doble clic lo devuelve al de siempre.
 - **Guías**: al arrastrar, la pieza se engancha a la altura o al centro de las que tiene cerca y una línea roja lo marca. Se quita en **Aspecto** con **Alinear al arrastrar**.

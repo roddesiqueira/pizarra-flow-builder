@@ -348,6 +348,15 @@ function ZoneNode({ id, data, selected }: P) {
     <div className={`zone ${drawnColour(data, colours)} ${selected ? 'is-selected' : ''}`}>
       <Resizer id={id} selected={selected} min={[140, 100]} />
       <Tools id={id} selected={selected} />
+      {/* A zone is held by its upper band and its edge. The rest of it lets the pointer through, so dragging there moves the board. */}
+      <div
+        className="zone-grip"
+        title={t('Drag here to move the zone')}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          label.onStart()
+        }}
+      />
       {data.sub && <span className="zone-tag">{data.sub}</span>}
       <InlineText {...label} placeholder={t('Double-click to name')} className="zone-label" />
       <Description id={id} text={data.text} className="zone-text" />
