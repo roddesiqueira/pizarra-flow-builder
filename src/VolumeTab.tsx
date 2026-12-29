@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { t, tk } from './i18n'
 import { useBoard } from './store'
 import { PERIODS, readNumber, SIZES, type Volume, volumeOf, withVolume } from './volume'

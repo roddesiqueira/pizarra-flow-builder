@@ -37,6 +37,7 @@ function Field({ value, onDone, placeholder, className, multiline, lines }: Omit
     finished.current = true
     onDone(v)
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the field takes the keyboard once, when it appears
   useEffect(() => {
     finished.current = false
     // The canvas keeps a new node hidden until it has measured it, and hidden fields cannot take focus.

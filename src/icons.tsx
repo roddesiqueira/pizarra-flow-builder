@@ -63,6 +63,7 @@ function Icon({ name, size, label }: { name: IconName; size: number; label?: str
       height={size}
       {...style}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: the drawings are the ones this file ships with, never text someone wrote
       dangerouslySetInnerHTML={{ __html: body }}
     />
   )

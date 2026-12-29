@@ -1,0 +1,172 @@
+import { readFile } from 'node:fs/promises'
+import { expect, type Page, test } from '@playwright/test'
+
+const nodes = (page: Page) => page.locator('.react-flow__node')
+const arrows = (page: Page) => page.locator('.react-flow__edge')
+
+/** A component of the six basic ones, by its key. It comes with its name ready to be written over: it is left as it is. */
+async function add(page: Page, key: string) {
+  await page.keyboard.press(key)
+  const name = page.locator('.react-flow__node input.inline-field')
+  await expect(name).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(name).toHaveCount(0)
+}
+
+/** What the browser has kept, once the board says it is saved. */
+async function saved(page: Page) {
+  await expect(page.locator('.save')).toHaveText('Saved')
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.react-flow')).toBeVisible()
+})
+
+test('draws a pipeline with the keyboard and an arrow, and undoes it', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Start with where the data comes from' })).toBeVisible()
+  await add(page, '1')
+  await expect(nodes(page)).toHaveCount(1)
+  await expect(nodes(page).first()).toContainText('Source')
+
+  // An arrow dragged to empty space asks what to connect, and adds it.
+  const port = nodes(page).first().locator('.react-flow__handle-right')
+  const from = (await port.boundingBox())!
+  await nodes(page).first().hover()
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 140, from.y + 40, { steps: 8 })
+  await page.mouse.up()
+  await page.getByPlaceholder('Connect to…').fill('silver')
+  await page.keyboard.press('Enter')
+  await expect(nodes(page)).toHaveCount(2)
+  await expect(arrows(page)).toHaveCount(1)
+  await expect(nodes(page).nth(1)).toContainText('Silver')
+  await page.keyboard.press('Escape')
+
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(nodes(page)).toHaveCount(1)
+  await expect(arrows(page)).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(nodes(page)).toHaveCount(2)
+  await expect(arrows(page)).toHaveCount(1)
+})
+
+test('keeps the board in the browser', async ({ page }) => {
+  await add(page, '1')
+  await add(page, '3')
+  await page.getByLabel('Board name').fill('Orders')
+  await saved(page)
+  await page.reload()
+  await expect(nodes(page)).toHaveCount(2)
+  await expect(page.getByLabel('Board name')).toHaveValue('Orders')
+  await expect(page).toHaveTitle(/^Orders/)
+})
+
+test('exports the board as a file and the design as a document', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Doc' })).toBeDisabled()
+  await add(page, '1')
+  await add(page, '5')
+  await page.getByLabel('Board name').fill('Orders')
+
+  const [json] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'JSON' }).click()])
+  expect(json.suggestedFilename()).toMatch(/^orders.*\.json$/i)
+  const board = JSON.parse(await readFile(await json.path(), 'utf8'))
+  expect(board.nodes).toHaveLength(2)
+
+  const [doc] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Doc' }).click()])
+  expect(doc.suggestedFilename()).toMatch(/^orders.*\.md$/i)
+  const text = await readFile(await doc.path(), 'utf8')
+  expect(text).toContain('# Orders')
+  expect(text).toContain('**Source**')
+  expect(text).toContain('## Checklist')
+})
+
+test('exports a picture, loading what draws it only then', async ({ page }) => {
+  await add(page, '1')
+  const [png] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PNG' }).click()])
+  expect(png.suggestedFilename()).toMatch(/\.png$/)
+  expect((await readFile(await png.path())).subarray(1, 4).toString()).toBe('PNG')
+})
+
+test('copies from one tab and pastes in another', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await add(page, '1')
+  await add(page, '3')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+c')
+  await saved(page)
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('tab', { name: 'Boards' }).click()
+  await other.getByRole('button', { name: 'New board' }).click()
+  await expect(nodes(other)).toHaveCount(0)
+  await other.locator('.react-flow__pane').click({ position: { x: 300, y: 300 } })
+  await other.keyboard.press('ControlOrMeta+v')
+  await expect(nodes(other)).toHaveCount(2)
+})
+
+test('speaks Spanish when asked, and goes on with the same board', async ({ page }) => {
+  await add(page, '1')
+  await page.getByLabel('Language').selectOption('es')
+  await expect(page.getByRole('tab', { name: 'Piezas' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+  await expect(nodes(page)).toHaveCount(1)
+  // What is added from now on is named in Spanish.
+  await add(page, '3')
+  await expect(nodes(page).nth(1)).toContainText('Almacenamiento')
+  await page.reload()
+  await expect(page.getByRole('tab', { name: 'Tableros' })).toBeVisible()
+  await expect(nodes(page)).toHaveCount(2)
+})
+
+test('follows the language of the browser', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'es-ES' })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Empieza por dónde nace el dato' })).toBeVisible()
+  await context.close()
+})
+
+test('backs up every board and brings them back', async ({ page }) => {
+  await add(page, '1')
+  await page.getByLabel('Board name').fill('First')
+  await saved(page)
+  await page.getByRole('tab', { name: 'Boards' }).click()
+  await page.getByRole('button', { name: 'New board' }).click()
+  await add(page, '3')
+  await page.getByLabel('Board name').fill('Second')
+  await saved(page)
+
+  const [backup] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Back up all boards' }).click()])
+  expect(backup.suggestedFilename()).toMatch(/^pizarra-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  const file = await backup.path()
+  expect(JSON.parse(await readFile(file, 'utf8')).boards).toHaveLength(2)
+
+  // As in another browser, or after its data was cleared.
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await page.getByRole('tab', { name: 'Boards' }).click()
+  await expect(page.locator('.boards li')).toHaveText('Boards appear here once you draw something.')
+  await page.locator('input[type=file]').setInputFiles(file)
+  await expect(page.locator('.toast')).toHaveText('2 boards brought back.')
+  await expect(page.locator('.boards strong')).toHaveText(['Second', 'First'])
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true })
+
+  test('opens the panels over the board, and closes them once a component is picked', async ({ page }) => {
+    await expect(page.locator('.palette')).toHaveCount(0)
+    await expect(page.locator('.inspector')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Left panel' }).click()
+    await page.locator('.palette [title="Add Source"]').first().click()
+    await expect(page.locator('.palette')).toHaveCount(0)
+    await expect(nodes(page)).toHaveCount(1)
+    // Nothing reaches past the screen.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    await page.getByRole('button', { name: 'Right panel' }).click()
+    await expect(page.locator('.inspector')).toBeVisible()
+  })
+})

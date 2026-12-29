@@ -187,6 +187,7 @@ function Columns({ of }: { of: string }) {
     <table className="columns">
       <tbody>
         {columns.map((c, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two columns can be written the same, and their order is what tells them apart
           <tr key={i}>
             <td className="col-key">{c.key && <KeyRound size={9} aria-hidden />}{c.key}</td>
             <td className="col-name">{c.name}</td>

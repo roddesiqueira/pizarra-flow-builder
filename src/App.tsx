@@ -96,10 +96,12 @@ function Workspace() {
   const shown = zones[step - 1]
   const picked = nodes.filter((n) => n.selected)
   const origin = following && !present && picked.length === 1 && picked[0]!.type !== 'zone' ? picked[0]! : undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only which component it is matters, not where it has been moved to
   const trace = useMemo(() => (origin ? traceOf(origin.id, edges) : null), [origin?.id, edges])
   const inZone = useMemo(() => (shown ? litZone(shown.id, nodes, edges) : null), [shown, nodes, edges])
   // Zones are only the background here, so they stay as they are.
   const background = JSON.stringify(trace ? nodes.filter((n) => n.type === 'zone').map((n) => n.id) : [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only which component it is matters, not where it has been moved to
   const onTrace = useMemo(
     (): Lit | null =>
       trace && origin ? { nodes: new Set([origin.id, ...trace.before, ...trace.after, ...(JSON.parse(background) as string[])]), edges: trace.edges } : null,

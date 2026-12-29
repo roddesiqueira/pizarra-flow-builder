@@ -70,7 +70,11 @@ export function reviewBoard(nodes: BoardNode[], allEdges: BoardEdge[], aspects: 
     while (todo.length) {
       const id = todo.pop()!
       if (consumers.has(id)) return true
-      for (const t of next.get(id) ?? []) if (!seen.has(t)) (seen.add(t), todo.push(t))
+      for (const to of next.get(id) ?? []) {
+        if (seen.has(to)) continue
+        seen.add(to)
+        todo.push(to)
+      }
     }
     return false
   }
