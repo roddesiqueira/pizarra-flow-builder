@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "id": "template-discovery",
+  "name": "Discovery + design",
+  "updatedAt": 1798114521971,
+  "nodes": [
+    {
+      "id": "dsdisc00",
+      "type": "note",
+      "position": {
+        "x": -30,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 1. USE CASE\nProblem: \nHow they solve it today: \nSuccess (a number): \nOut of scope: \n\nTRADE-OFF\nScope or deadline? \"All at once, or a small first phase?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dsdisc01",
+      "type": "note",
+      "position": {
+        "x": 492,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 2. SOURCES\nname / what / how it arrives / how often\n- \n- \n- \n- \nWhat else changes the number? \n\nTRADE-OFF\nCopy or read in place? \"Can we query it where it is?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dsdisc02",
+      "type": "note",
+      "position": {
+        "x": 1014,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 3. FRESHNESS + VOLUME\nNeeded within: \nCan data arrive late? \nPer day: \nPeak (when, how much): \nHistory: \n\nTRADE-OFF\nFreshness or cost? \"Is every 15 minutes enough?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dsdisc03",
+      "type": "note",
+      "position": {
+        "x": 1536,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 4. TODAY + WHO USES IT\nCloud and tools: \nTeam (people, skills): \nKeep, replace or migrate? By when? \nUsers: who / tool / what they need\n- \n- \n- \n\nTRADE-OFF\nMove as it is or redesign? \"What do you not want to take with you?\"\n  > \nManaged or full control? \"Who will run it?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dsdisc04",
+      "type": "note",
+      "position": {
+        "x": 2058,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 5. DISASTER RECOVERY\nRPO, data we can lose: \nRTO, for each output: \n- \n- \nCan the source send it again? \nWhat do users see if it is down? \n\nTRADE-OFF\nRecovery time or cost? \"What does one hour down cost you?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dsdisc05",
+      "type": "note",
+      "position": {
+        "x": 2580,
+        "y": -350
+      },
+      "data": {
+        "kind": "note",
+        "label": "DISCOVERY 6. GOVERNANCE + COST\nPersonal data: \nWho can see what: \nRegion: \nAudit, delete a person: \nCost today: \nBudget: \n\nTRADE-OFF\nOpen access or control? \"Who must not see this?\"\n  > \nSpeed or budget? \"If you had to choose, which one?\"\n  > ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 506,
+      "height": 330
+    },
+    {
+      "id": "dszone01",
+      "type": "zone",
+      "position": {
+        "x": -30,
+        "y": 0
+      },
+      "data": {
+        "kind": "zone",
+        "label": "1. SOURCES",
+        "sub": "What we have",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "grey",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 240,
+      "height": 1080
+    },
+    {
+      "id": "dszone02",
+      "type": "zone",
+      "position": {
+        "x": 225,
+        "y": 0
+      },
+      "data": {
+        "kind": "zone",
+        "label": "2. INGEST",
+        "sub": "How it comes in",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 320,
+      "height": 1080
+    },
+    {
+      "id": "dszone03",
+      "type": "zone",
+      "position": {
+        "x": 560,
+        "y": 0
+      },
+      "data": {
+        "kind": "zone",
+        "label": "3. BRONZE",
+        "sub": "Raw, never changed",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 235,
+      "height": 1080
+    },
+    {
+      "id": "dszone04",
+      "type": "zone",
+      "position": {
+        "x": 810,
+        "y": 0
+      },
+      "data": {
+        "kind": "zone",
+        "label": "4. SILVER",
+        "sub": "Clean and checked",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "grey",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 385,
+      "height": 1080
+    },
+    {
+      "id": "dszone05",
+      "type": "zone",
+      "position": {
+        "x": 1210,
+        "y": 0
+      },
+      "data": {
+        "kind": "zone",
+        "label": "5. ALERT",
+        "sub": "Streaming - within: ",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 1210,
+      "height": 195
+    },
+    {
+      "id": "dszone06",
+      "type": "zone",
+      "position": {
+        "x": 1210,
+        "y": 210
+      },
+      "data": {
+        "kind": "zone",
+        "label": "6. LIVE VIEW",
+        "sub": "Streaming - within: ",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 1210,
+      "height": 195
+    },
+    {
+      "id": "dszone07",
+      "type": "zone",
+      "position": {
+        "x": 1210,
+        "y": 420
+      },
+      "data": {
+        "kind": "zone",
+        "label": "7. REPORT",
+        "sub": "Batch - ready at: ",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "green",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 1210,
+      "height": 275
+    },
+    {
+      "id": "dszone08",
+      "type": "zone",
+      "position": {
+        "x": 1210,
+        "y": 710
+      },
+      "data": {
+        "kind": "zone",
+        "label": "8. PREDICTION",
+        "sub": "MLOps - how often: ",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 1210,
+      "height": 175
+    },
+    {
+      "id": "dszone09",
+      "type": "zone",
+      "position": {
+        "x": 1210,
+        "y": 900
+      },
+      "data": {
+        "kind": "zone",
+        "label": "9. ASSISTANT",
+        "sub": "Generative AI",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 1210,
+      "height": 180
+    },
+    {
+      "id": "dsstep05",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 0
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 5. ALERT\nRule: \nExample with numbers: \nTime, step by step: \nHow a retry does not send it twice: \nWhat if no data arrives? \nYou give up: ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 195
+    },
+    {
+      "id": "dsstep06",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 210
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 6. LIVE VIEW\nWhat it shows, and for how many people: \nWhere it reads from, and why: \nHow they know a number is old: \nYou give up: ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 195
+    },
+    {
+      "id": "dsstep07",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 420
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 7. REPORT\nSources ready at / job starts at / needed by: \nGrain, one row per: \nExample with numbers: \nWhat happens with late data? \nIf a source is late: \nWho asks questions, and on which table? \nYou give up: ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "green",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 275
+    },
+    {
+      "id": "dsstep08",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 710
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 8. PREDICTION (MLOps)\nWhat it predicts, and who uses it: \nFeatures: \nLabel, and where it comes from: \nThe simple rule it must beat: \nBatch or real time? \nYou give up: ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 175
+    },
+    {
+      "id": "dsstep09",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 900
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 9. ASSISTANT (generative AI)\nWhat it writes, and for whom: \nWhere it searches first: \nWho decides at the end: \nIf it is slow or down: \nYou give up: ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "violet",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 180
+    },
+    {
+      "id": "dsstep01",
+      "type": "note",
+      "position": {
+        "x": -30,
+        "y": 1100
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 1. SOURCES\nHow often does each one send? \nWhat still works without the cloud? ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "grey",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 600,
+      "height": 125
+    },
+    {
+      "id": "dsstep02",
+      "type": "note",
+      "position": {
+        "x": 585,
+        "y": 1100
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 2. INGEST\nTool for each source, and why: \nWhat would make me change it? ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "blue",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 600,
+      "height": 125
+    },
+    {
+      "id": "dsstep03",
+      "type": "note",
+      "position": {
+        "x": 1200,
+        "y": 1100
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 3. BRONZE\nEverything as it arrived, to calculate again from here.\nCan there be duplicates? ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "amber",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 600,
+      "height": 125
+    },
+    {
+      "id": "dsstep04",
+      "type": "note",
+      "position": {
+        "x": 1815,
+        "y": 1100
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 4. SILVER\nRemove duplicates by: \nBad values go to: \nWhat changes over time and needs history? ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "grey",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 600,
+      "height": 125
+    },
+    {
+      "id": "dsweak01",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 1100
+      },
+      "data": {
+        "kind": "note",
+        "label": "WEAK POINTS\n1. \n2. \n3. ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 125
+    },
+    {
+      "id": "dszone10",
+      "type": "zone",
+      "position": {
+        "x": -30,
+        "y": 1250
+      },
+      "data": {
+        "kind": "zone",
+        "label": "10. DISASTER RECOVERY - REGION B",
+        "sub": "What is always on: ",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 2450,
+      "height": 330
+    },
+    {
+      "id": "dsstep10",
+      "type": "note",
+      "position": {
+        "x": 2440,
+        "y": 1250
+      },
+      "data": {
+        "kind": "note",
+        "label": "STEP 10. IF REGION A IS DOWN\n1. Who notices, and how: \n2. What moves to region B first: \n3. What the sources can send again: \n4. What is deployed again, in order: \n5. How we go back to A: \n\nWhy not everything on in B? \n\nRULE: code I can redeploy, data the source has I can reload, data only I have I must copy.\nTested how often? ",
+        "sub": "",
+        "icon": "",
+        "text": "",
+        "columns": "",
+        "tint": "pink",
+        "colour": "",
+        "aspects": {}
+      },
+      "width": 662,
+      "height": 330
+    }
+  ],
+  "edges": [],
+  "aspects": {},
+  "stages": [],
+  "look": {
+    "decisions": true,
+    "columns": true,
+    "details": true,
+    "colours": "kind",
+    "legend": false,
+    "dots": true,
+    "snap": true,
+    "guides": true,
+    "around": true
+  },
+  "practice": {
+    "prompt": "",
+    "notes": "BEFORE I DRAW\n1. Is any block empty? Ask now. Trade-offs: only the 2 or 3 that change the design.\n2. \"Let me repeat what I understood...\" Say it block by block, with the numbers.\n3. \"Did I miss anything?\"",
+    "minutes": 45,
+    "volume": {
+      "count": "",
+      "per": "second",
+      "size": "",
+      "unit": "KB",
+      "peak": ""
+    }
+  }
+}
