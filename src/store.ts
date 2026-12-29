@@ -100,8 +100,10 @@ type State = {
   removeSelected: () => void
   select: (ids: string[]) => void
   selectAll: () => void
-  copy: () => boolean
-  paste: () => void
+  /** What is selected, as the text that goes on the clipboard of the system. Null when there is nothing to copy. */
+  copy: () => string | null
+  /** With the text of the clipboard, when the browser hands it over. False when there was nothing of ours to paste. */
+  paste: (text?: string) => boolean
   duplicate: () => void
   arrange: (spacing: Spacing) => void
   /** Makes a node taller without adding an undo step: it follows from the text just written. */
@@ -228,7 +230,22 @@ const dropGesture = () => {
   if (gesture) orphaned = true
   gesture = null
 }
-let clipboard: { nodes: BoardNode[]; edges: BoardEdge[]; pastes: number } | null = null
+/** What was copied last, here or in another tab, and how many times it has been pasted: each copy steps aside from the one before. */
+let clipboard: { text: string; nodes: BoardNode[]; edges: BoardEdge[]; pastes: number } | null = null
+const CLIP = 'clip'
+
+/** The components and arrows in a text of the clipboard, or null when it is something else. */
+function readClip(text: string): { nodes: BoardNode[]; edges: BoardEdge[] } | null {
+  // Anything else that was copied is looked at too, and it can be long.
+  if (!text.startsWith(`{"pizarra":"${CLIP}"`)) return null
+  try {
+    const raw = JSON.parse(text) as { nodes?: unknown; edges?: unknown }
+    const { nodes, edges } = parseBoard({ nodes: raw.nodes, edges: raw.edges })
+    return nodes.length ? { nodes, edges } : null
+  } catch {
+    return null
+  }
+}
 
 const isSelected = (x: { selected?: boolean }) => !!x.selected
 const deselect = <T extends { selected?: boolean }>(xs: T[]) =>
@@ -571,14 +588,24 @@ export const useBoard = create<State>((set, get) => {
       set((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: true })), edges: s.edges.map((e) => ({ ...e, selected: true })) })),
     copy: () => {
       const s = selection()
-      if (!s.nodes.length) return false
-      clipboard = { ...s, pastes: 0 }
-      return true
+      if (!s.nodes.length) return null
+      // Only what belongs in a file, as when a board is saved.
+      const { nodes, edges } = parseBoard(s)
+      const text = JSON.stringify({ pizarra: CLIP, nodes, edges })
+      clipboard = { text, nodes, edges, pastes: 0 }
+      return text
     },
-    paste: () => {
-      if (!clipboard) return
+    paste: (text) => {
+      if (text !== undefined && text !== clipboard?.text) {
+        const clip = readClip(text)
+        // Something else was copied since, here or in another program: that is not for the board.
+        if (!clip) return false
+        clipboard = { text, ...clip, pastes: 0 }
+      }
+      if (!clipboard) return false
       clipboard.pastes++
       insert(cloneInto(clipboard, clipboard.pastes))
+      return true
     },
     duplicate: () => {
       const s = selection()

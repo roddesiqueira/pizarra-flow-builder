@@ -845,6 +845,52 @@ describe('selecting everything', () => {
   })
 })
 
+describe('the clipboard', () => {
+  const two = () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0), { from: 'a', as: 'source' })
+    s().patchNode('a', { text: 'kept' })
+    s().select(['a', 'b'])
+  }
+
+  it('copies what is selected as text, with its inner arrows and nothing of how it is shown', () => {
+    expect(s().copy()).toBeNull()
+    two()
+    const text = s().copy()!
+    const clip = JSON.parse(text)
+    expect(clip.nodes.map((n: BoardNode) => n.id)).toEqual(['a', 'b'])
+    expect(clip.edges).toHaveLength(1)
+    expect(text).not.toContain('selected')
+  })
+
+  it('pastes in another board what the system clipboard brings, each time a step further', () => {
+    two()
+    const text = s().copy()!
+    // As another tab would: it only has the text.
+    s().newBoard()
+    expect(s().paste(text)).toBe(true)
+    expect(s().nodes.map((n) => n.data.text)).toEqual(['kept', ''])
+    expect(s().edges).toHaveLength(1)
+    expect(s().nodes.some((n) => n.id === 'a')).toBe(false)
+    const first = s().nodes[0]!.position
+    expect(s().paste(text)).toBe(true)
+    expect(s().nodes).toHaveLength(4)
+    expect(s().nodes[2]!.position).toEqual({ x: first.x + 32, y: first.y + 32 })
+    s().undo()
+    expect(s().nodes).toHaveLength(2)
+  })
+
+  it('leaves alone a clipboard with something else in it', () => {
+    two()
+    s().copy()
+    for (const other of ['hello', '{"nodes":[]}', '{"pizarra":"clip","nodes":[7]}', '{"pizarra":"clip"']) expect(s().paste(other)).toBe(false)
+    expect(s().nodes).toHaveLength(2)
+    // A browser that says nothing about the clipboard still gets what was copied here.
+    expect(s().paste()).toBe(true)
+    expect(s().nodes).toHaveLength(4)
+  })
+})
+
 describe('the shape of a component', () => {
   const full = () => {
     const n = at('storage', 'a', 100, 100)

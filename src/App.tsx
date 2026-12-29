@@ -43,7 +43,7 @@ const SHORTCUTS: [string, string][] = [
   ['P', 'Present: ← → go from zone to zone, ↑ ↓ from stage to stage, Esc ends'],
   ['⌘A', 'Select everything'],
   ['⌘D', 'Duplicate'],
-  ['⌘C  ⌘V', 'Copy and paste, also between boards'],
+  ['⌘C  ⌘X  ⌘V', 'Copy, cut and paste, also between boards and browser tabs'],
   ['⌘Z  ⇧⌘Z', 'Undo and redo'],
   ['⌫', 'Delete'],
 ]
@@ -348,14 +348,8 @@ function Workspace() {
           followCopy()
         }
         else if (key === 'a') s.selectAll()
-        else if (key === 'v') {
-          s.paste()
-          followCopy()
-        }
-        else if (key === 'c' && !e.shiftKey) {
-          // Leave the shortcut to the browser when there is text selected or nothing to copy.
-          if (window.getSelection()?.toString() || !s.copy()) return
-        } else return
+        // Copy, cut and paste are left to the browser, which then says what is on the clipboard: see below.
+        else return
         e.preventDefault()
         return
       }
@@ -392,8 +386,34 @@ function Workspace() {
         s.setEditing(picked[0]!.id)
       }
     }
+    // Through the clipboard of the system, so that what is copied can be pasted in another tab or window.
+    const busy = (e: ClipboardEvent) => !!quick || !!asked || !!present || isTyping(e.target)
+    const onCopy = (e: ClipboardEvent) => {
+      // Text that is selected on the page is what the browser copies.
+      if (busy(e) || window.getSelection()?.toString()) return
+      const text = useBoard.getState().copy()
+      if (!text || !e.clipboardData) return
+      e.clipboardData.setData('text/plain', text)
+      e.preventDefault()
+      if (e.type === 'cut') useBoard.getState().removeSelected()
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      if (busy(e)) return
+      // A browser that does not hand the text over still pastes what was copied in this tab.
+      if (!useBoard.getState().paste(e.clipboardData?.getData('text/plain') || undefined)) return
+      e.preventDefault()
+      followCopy()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCopy)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCopy)
+      document.removeEventListener('paste', onPaste)
+    }
   })
 
   useEffect(() => {
