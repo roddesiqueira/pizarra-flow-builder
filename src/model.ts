@@ -49,11 +49,17 @@ export const TINTS: Tint[] = ['grey', 'bronze', 'silver', 'gold', 'amber', 'gree
 
 type Named = { kind: Kind; label: string; sub?: string; colour?: Tint | '' }
 
+export type Layer = 'bronze' | 'silver' | 'gold'
+export const LAYERS: Layer[] = ['bronze', 'silver', 'gold']
+/** How the tables of each layer end their names on a board: `orders_raw`, `orders_curated`, `orders_serve`. See layers.ts. */
+export type Naming = Record<Layer, string>
+export const usualNaming = (): Naming => ({ bronze: '_raw', silver: '_curated', gold: '_serve' })
+
 /** The medallion layer a table says it belongs to: `bronze.orders`, `gold_revenue`, “Silver table”… */
-export function layerOf({ kind, label, sub = '' }: Named): 'bronze' | 'silver' | 'gold' | null {
+export function layerOf({ kind, label, sub = '' }: Named): Layer | null {
   if (kind !== 'storage') return null
   const find = (text: string) => /(?:^|[^a-z])(bronze|silver|gold)(?![a-z])/.exec(text.toLowerCase())?.[1]
-  return ((find(label) ?? find(sub)) as 'bronze' | 'silver' | 'gold' | undefined) ?? null
+  return ((find(label) ?? find(sub)) as Layer | undefined) ?? null
 }
 
 /** The classes that give a component its colour, wherever it is drawn: the one picked for it, or its layer's, or its kind's. */
@@ -228,6 +234,7 @@ export type Board = {
   stages: Stage[]
   look: Look
   practice: Practice
+  naming: Naming
 }
 
 export type CatalogItem = {
@@ -419,8 +426,6 @@ export const DEFAULT_SIZE: Record<Shape, { width: number; height: number }> = {
 export const hasAutoColour = ({ kind }: { kind: Kind }) => !isResizable(SHAPE[kind])
 export const pickedColour = (data: NodeData) => (hasAutoColour(data) ? data.colour : data.tint)
 
-const LAYERS = ['bronze', 'silver', 'gold'] as const
-type Layer = (typeof LAYERS)[number]
 const asLayer = (tint: Tint | ''): Layer | null => LAYERS.find((l) => l === tint) ?? null
 
 /** The classes that colour an item on the board, which can be drawn with less colour than was picked. */
@@ -636,6 +641,13 @@ const obj = (v: unknown): Record<string, unknown> =>
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
   all.includes(v as T) ? (v as T) : fallback
 
+/** An ending may be left empty, but not long or with line breaks: it is a piece of a name. */
+function cleanNaming(v: unknown): Naming {
+  const src = obj(v)
+  const usual = usualNaming()
+  return Object.fromEntries(LAYERS.map((l) => [l, typeof src[l] === 'string' ? src[l].replace(/\s+/g, '').slice(0, 24) : usual[l]])) as Naming
+}
+
 /** Only the decisions there are, each with something in it. */
 export function cleanAspects(v: unknown): Aspects {
   const src = obj(v)
@@ -664,6 +676,7 @@ export function emptyBoard(name = t('Untitled board')): Board {
     stages: [],
     look: usualLook(),
     practice: emptyPractice(),
+    naming: usualNaming(),
   }
 }
 
@@ -738,6 +751,7 @@ export function parseBoard(raw: unknown): Board {
       minutes: Math.min(240, Math.max(1, num(p.minutes, 45))),
       volume: cleanVolume(p.volume),
     },
+    naming: cleanNaming(b.naming),
   }
 }
 

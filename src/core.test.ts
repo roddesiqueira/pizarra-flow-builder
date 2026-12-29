@@ -10,7 +10,7 @@ import { elbowAround, elbowPoints, type Rect } from './elbow'
 import { ICON_CHOICES, NAMED } from './icons'
 import { arrange } from './layout'
 import {
-  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, catalog, contentOf, KEY_KINDS, KIND_NAMES, createNode, emptyBoard, newEdge, parentZones, parseBoard,
+  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, catalog, contentOf, KEY_KINDS, KIND_NAMES, createNode, emptyBoard, newEdge, parentZones, parseBoard, usualNaming,
   drawnColour, layerOf, legendOf, parseColumns, rectOf, searchCatalog, stackZones, colourOf, pickedColour,
 } from './model'
 import { lineUp } from './guides'
@@ -19,6 +19,7 @@ import { alternatives, dataAs, differs } from './replace'
 import { ABOUT, NOUNS, reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
 import { flushSave, toBackup, toBoard, useBoard } from './store'
+import { layerIn, nameIn, nextTable } from './layers'
 import { suggestionsFor } from './suggest'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
 import { litZone, traceOf, zonesInOrder } from './walk'
@@ -1872,6 +1873,93 @@ describe('decisions copied from one piece to others', () => {
     const steps = s().past.length
     s().pasteAspects(['a'])
     expect(s().past.length).toBe(steps)
+    flushSave()
+  })
+})
+
+describe('the table of the next layer', () => {
+  const naming = usualNaming()
+  const item = (label: string) => CATALOG.flatMap((g) => g.items).find((i) => i.label === label)!
+  const table = (label: string, name: string, id = name) => {
+    const made = createNode(item(label), { x: 100, y: 100 })
+    return { ...made, id, data: { ...made.data, label: name } }
+  }
+
+  it('is named after the one before it', () => {
+    expect(nameIn('orders_raw', 'bronze', 'silver', naming)).toBe('orders_curated')
+    expect(nameIn('orders_curated', 'silver', 'gold', naming)).toBe('orders_serve')
+    expect(nameIn('ORDERS_RAW', 'bronze', 'silver', naming)).toBe('ORDERS_curated')
+    expect(nameIn('bronze.orders', 'bronze', 'silver', naming)).toBe('silver.orders')
+    expect(nameIn('Bronze table', 'bronze', 'silver', naming)).toBe('Silver table')
+    expect(nameIn('SILVER_ORDERS', 'silver', 'gold', naming)).toBe('GOLD_ORDERS')
+    // A name that says nothing about its layer gets the ending.
+    expect(nameIn('orders', 'bronze', 'silver', naming)).toBe('orders_curated')
+    expect(nameIn('', 'bronze', 'silver', naming)).toBe('')
+    expect(nameIn('orders_brz', 'bronze', 'silver', { bronze: '_brz', silver: '_slv', gold: '' })).toBe('orders_slv')
+    expect(nameIn('orders_slv', 'silver', 'gold', { bronze: '_brz', silver: '_slv', gold: '' })).toBe('orders')
+  })
+
+  it('goes by what the table says, or else by how its name ends', () => {
+    expect(layerIn(table('Bronze table', 'orders').data, naming)).toBe('bronze')
+    expect(layerIn(table('Storage', 'orders_raw').data, naming)).toBe('bronze')
+    expect(layerIn(table('Storage', 'orders_curated').data, naming)).toBe('silver')
+    expect(layerIn(table('Storage', 'orders').data, naming)).toBeNull()
+    expect(layerIn({ ...table('Storage', 'orders_raw').data, kind: 'transform' }, naming)).toBeNull()
+    expect(layerIn(table('Storage', 'orders_raw').data, { ...naming, bronze: '' })).toBeNull()
+  })
+
+  it('is added at its right, connected, with its columns and its shape', () => {
+    const bronze = { ...table('Bronze table', 'orders_raw', 'b'), type: 'tile' as const }
+    s().addNode({ ...bronze, data: { ...bronze.data, columns: 'order_id bigint pk' } })
+    expect(s().addNextLayer('b')).toBe(true)
+    const silver = s().nodes[1]!
+    expect(silver.data).toMatchObject({ kind: 'storage', label: 'orders_curated', sub: 'Silver · cleaned', columns: 'order_id bigint pk' })
+    expect(silver.type).toBe('tile')
+    expect(silver.position.x).toBeGreaterThan(bronze.position.x + 120)
+    expect(silver.position.y).toBe(bronze.position.y)
+    expect(s().edges).toHaveLength(1)
+    expect(s().edges[0]).toMatchObject({ source: 'b', target: silver.id })
+    // Selected and with its name open, to write another over it.
+    expect(silver.selected).toBe(true)
+    expect(s().editing).toBe(silver.id)
+
+    expect(s().addNextLayer(silver.id)).toBe(true)
+    const gold = s().nodes[2]!
+    expect(gold.data).toMatchObject({ label: 'orders_serve', sub: 'Gold · business' })
+    expect(s().addNextLayer(gold.id)).toBe(false)
+    expect(s().nodes).toHaveLength(3)
+
+    // A second one from the same table does not land on the first.
+    s().addNextLayer('b')
+    const again = s().nodes[3]!
+    expect(again.position.y).toBeGreaterThan(silver.position.y)
+    s().undo()
+    expect(s().nodes).toHaveLength(3)
+    expect(s().edges).toHaveLength(2)
+    flushSave()
+  })
+
+  it('is not offered for what is not a table of a layer', () => {
+    s().addNode(table('Storage', 'orders', 'plain'))
+    s().addNode(at('transform', 'step', 400, 0))
+    expect(s().addNextLayer('plain')).toBe(false)
+    expect(s().addNextLayer('step')).toBe(false)
+    expect(s().addNextLayer('nothing')).toBe(false)
+    expect(nextTable(s().nodes[0]!, s().nodes, naming)).toBeNull()
+    flushSave()
+  })
+
+  it('keeps the endings with the board', () => {
+    s().setNaming({ silver: '_clean' })
+    s().addNode(table('Storage', 'orders_raw', 'b'))
+    s().addNextLayer('b')
+    expect(s().nodes[1]!.data.label).toBe('orders_clean')
+    const file = JSON.parse(JSON.stringify(toBoard(s())))
+    expect(file.naming).toEqual({ bronze: '_raw', silver: '_clean', gold: '_serve' })
+    expect(parseBoard(file).naming).toEqual(file.naming)
+    // A file from before there were endings gets the usual ones, and what is not an ending is not kept.
+    expect(parseBoard({ ...file, naming: undefined }).naming).toEqual(naming)
+    expect(parseBoard({ ...file, naming: { bronze: 7, silver: ' _s v\n', gold: '' } }).naming).toEqual({ bronze: '_raw', silver: '_sv', gold: '' })
     flushSave()
   })
 })

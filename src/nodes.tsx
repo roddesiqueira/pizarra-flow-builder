@@ -1,5 +1,5 @@
 import { Handle, type NodeProps, NodeResizer, NodeToolbar, Position, useUpdateNodeInternals } from '@xyflow/react'
-import { AlignLeft, Copy, KeyRound, Replace, Trash2 } from 'lucide-react'
+import { AlignLeft, Copy, KeyRound, Layers, Replace, Trash2 } from 'lucide-react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useClickAway } from './clickAway'
 import { t, tk } from './i18n'
@@ -7,6 +7,7 @@ import { AspectIcon, KindIcon, ShapeIcon } from './icons'
 import { InlineText } from './InlineText'
 import { type Aspects, ASPECTS, aspectSummary, type BoardNode, CARD_SHAPES, type CardShape, drawnColour, hasAspect, type Kind, parseColumns } from './model'
 import { keys } from './keys'
+import { after, layerIn, layerName } from './layers'
 import { ReplaceContext } from './replace'
 import { focusNode, useReveal } from './reveal'
 import { SHAPE_NAME } from './shapes'
@@ -97,8 +98,12 @@ function ShapeMenu({ id, shape }: { id: string; shape: CardShape }) {
 
 function Tools({ id, selected, shape }: { id?: string; selected: boolean; shape?: CardShape }) {
   const single = useBoard((s) => selected && s.nodes.filter((n) => n.selected).length === 1)
-  const { duplicate, removeSelected } = useBoard.getState()
+  const { duplicate, removeSelected, addNextLayer } = useBoard.getState()
   const reveal = useReveal()
+  const next = useBoard((s) => {
+    const node = single && id ? s.nodes.find((n) => n.id === id) : undefined
+    return node ? after(layerIn(node.data, s.naming)) : null
+  })
   const openReplace = useContext(ReplaceContext)
   // By default it goes just above its node, and zones are so far back that the canvas would take the clicks.
   return (
@@ -107,6 +112,16 @@ function Tools({ id, selected, shape }: { id?: string; selected: boolean; shape?
       {id && shape && (
         <button type="button" title={t('Replace with another component (R)')} aria-label={t('Replace with another component')} onClick={() => openReplace(id)}>
           <Replace size={15} />
+        </button>
+      )}
+      {id && next && (
+        <button
+          type="button"
+          title={t('Add its {layer} table (L)', { layer: layerName(next) })}
+          aria-label={t('Add its {layer} table', { layer: layerName(next) })}
+          onClick={() => { if (addNextLayer(id)) reveal() }}
+        >
+          <Layers size={15} />
         </button>
       )}
       {id && (

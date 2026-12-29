@@ -40,6 +40,7 @@ export const SHORTCUTS: [string, string][] = [
   ['1 – 6', 'Source, Transform, Storage, Quality, Consumer, Queue'],
   ['R', 'Replace the selected component with another. It keeps its arrows'],
   ['Drop a component on another', 'Replace it, or add the new one separately'],
+  ['L', 'Add the table of the next layer after a bronze or a silver one, named after it'],
   ['Enter or double-click', 'Rename the selected item'],
   ['Enter in a description or a note', 'New line. Esc, ⌘Enter or a click outside keep the text'],
   ['Shift + drag', 'Select several items'],
@@ -380,6 +381,13 @@ function Workspace() {
         e.preventDefault()
         if (key === 'f') s.toggleFollowing()
         else startPresenting()
+        return
+      }
+      if (key === 'l') {
+        const picked = s.nodes.filter((n) => n.selected)
+        if (picked.length !== 1 || !s.addNextLayer(picked[0]!.id)) return
+        e.preventDefault()
+        reveal()
         return
       }
       if (key === 'r') {

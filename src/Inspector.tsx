@@ -1,13 +1,14 @@
-import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, Plus } from 'lucide-react'
+import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, Layers, Plus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { t, tk, tParts } from './i18n'
 import { AspectIcon, ICON_CHOICES, KindIcon, ShapeIcon } from './icons'
 import { LINES } from './Appearance'
 import {
   ASPECT_BY_ID, type AspectDef, type Aspects, ASPECTS, aspectSummary, type BoardEdge, type BoardNode, type FlowMode, TINTS,
-  CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, KIND_NAMES, pickedColour, type Tint,
+  CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, KIND_NAMES, LAYERS, pickedColour, type Tint,
 } from './model'
 import { keys } from './keys'
+import { after, layerIn, layerName } from './layers'
 import { SHAPE_NAME } from './shapes'
 import { useBoard } from './store'
 import { suggestionsFor } from './suggest'
@@ -109,6 +110,42 @@ function ColourField({ nodes }: { nodes: BoardNode[] }) {
   )
 }
 
+/** For a table of a layer: the one that comes after it, and how the tables of each layer end their names. */
+function LayerField({ node }: { node: BoardNode }) {
+  const naming = useBoard((s) => s.naming)
+  const { addNextLayer, setNaming } = useBoard.getState()
+  const layer = layerIn(node.data, naming)
+  if (!layer) return null
+  const next = after(layer)
+  return (
+    <div className="field" role="group" aria-label={t('Layers')}>
+      <span>{t('Layers')}</span>
+      {next && (
+        <div className="chips">
+          <button type="button" title={t('Add its {layer} table (L)', { layer: layerName(next) })} onClick={() => addNextLayer(node.id)}>
+            <Layers size={13} /> {t('Add its {layer} table', { layer: layerName(next) })}
+          </button>
+        </div>
+      )}
+      <div className="endings">
+        {LAYERS.map((l) => (
+          <label key={l}>
+            <small>{layerName(l)}</small>
+            <input
+              className="mono"
+              spellCheck={false}
+              value={naming[l]}
+              aria-label={t('How the names of {layer} tables end', { layer: layerName(l) })}
+              onChange={(e) => setNaming({ [l]: e.target.value.replace(/\s+/g, '').slice(0, 24) })}
+            />
+          </label>
+        ))}
+      </div>
+      <small className="hint">{t('How the tables of each layer end their names on this board.')}</small>
+    </div>
+  )
+}
+
 function NodeFields({ node }: { node: BoardNode }) {
   const { patchNode, toggleZonesCarry } = useBoard.getState()
   const zonesCarry = useBoard((s) => s.zonesCarry)
@@ -169,6 +206,7 @@ function NodeFields({ node }: { node: BoardNode }) {
         </Field>
       )}
       {data.columns && <Hidden of="columns" />}
+      <LayerField node={node} />
       <ColourField nodes={[node]} />
     </div>
   )
@@ -300,7 +338,8 @@ function AspectRow({ def, target, aspects }: { def: AspectDef; target: string | 
 
 /** What is usual for a piece like this one, to write down with one click. */
 function Suggested({ own, nodes, edges }: { own: BoardNode | BoardEdge; nodes: BoardNode[]; edges: BoardEdge[] }) {
-  const suggested = suggestionsFor(own, nodes, edges)
+  const naming = useBoard((s) => s.naming)
+  const suggested = suggestionsFor(own, nodes, edges, naming)
   if (!suggested) return null
   const { addPicks } = useBoard.getState()
   return (

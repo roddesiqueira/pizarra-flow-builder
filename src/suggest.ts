@@ -1,5 +1,6 @@
 import { tk } from './i18n'
-import { type AspectId, type Aspects, ASPECT_BY_ID, type BoardEdge, type BoardNode, layerOf } from './model'
+import { layerIn } from './layers'
+import { type AspectId, type Aspects, ASPECT_BY_ID, type BoardEdge, type BoardNode, type Naming, usualNaming } from './model'
 
 export type Suggestion = { aspect: AspectId; option: string }
 /** `what` names the kind of thing the decisions are usual for, in English: it is translated where it is shown. */
@@ -27,14 +28,14 @@ const STREAM: Usual = [tk('a stream'), { schedule: ['Continuous'], delivery: ['A
 const FILE_ARROW: Usual = [tk('an arrow that brings files'), { schedule: ['File arrival'] }]
 
 /** The icon a component came with tells what it is in any language, also after it is given a name. */
-function usualFor(target: BoardNode | BoardEdge, nodes: BoardNode[], edges: BoardEdge[]): Usual | null {
+function usualFor(target: BoardNode | BoardEdge, nodes: BoardNode[], edges: BoardEdge[], naming: Naming): Usual | null {
   if ('source' in target) {
     if (target.data?.mode === 'stream') return STREAM
     const from = nodes.find((n) => n.id === target.source)
     return target.data?.mode === 'batch' && from?.data.kind === 'source' && from.data.icon === 'file' ? FILE_ARROW : null
   }
   const { kind, icon } = target.data
-  if (kind === 'storage') return { bronze: BRONZE, silver: SILVER, gold: GOLD, none: null }[layerOf(target.data) ?? 'none']
+  if (kind === 'storage') return { bronze: BRONZE, silver: SILVER, gold: GOLD, none: null }[layerIn(target.data, naming) ?? 'none']
   if (kind === 'source') return icon === 'file' ? FILES : icon === 'click' || icon === 'chip' ? EVENTS : icon === 'database' ? DATABASE : null
   if (kind === 'queue') return icon === 'inbox' ? null : QUEUE
   if (kind === 'transform') {
@@ -51,8 +52,8 @@ function usualFor(target: BoardNode | BoardEdge, nodes: BoardNode[], edges: Boar
  * The decisions that are usual for this piece and not written on it yet. A decision that already says something
  * else is left alone: whoever wrote it has decided.
  */
-export function suggestionsFor(target: BoardNode | BoardEdge, nodes: BoardNode[], edges: BoardEdge[]): Suggested | null {
-  const usual = usualFor(target, nodes, edges)
+export function suggestionsFor(target: BoardNode | BoardEdge, nodes: BoardNode[], edges: BoardEdge[], naming: Naming = usualNaming()): Suggested | null {
+  const usual = usualFor(target, nodes, edges, naming)
   if (!usual) return null
   const written: Aspects = target.data?.aspects ?? {}
   const items = (Object.entries(usual[1]) as [AspectId, string[]][]).flatMap(([aspect, options]) => {

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { type Guide, lineUp } from './guides'
 import { t } from './i18n'
 import { type Align, align, arrange, portY, replaced, reshape, type Spacing } from './layout'
+import { nextTable } from './layers'
 import { differs } from './replace'
 import {
   type CatalogItem,
@@ -24,6 +25,7 @@ import {
   facing,
   hasAspect,
   type Look,
+  type Naming,
   hasAutoColour,
   newEdge,
   type NodeData,
@@ -57,6 +59,8 @@ type State = {
   stages: Stage[]
   look: Look
   practice: Practice
+  /** How the tables of each layer end their names. */
+  naming: Naming
   boards: BoardMeta[]
   past: Snapshot[]
   future: Snapshot[]
@@ -116,6 +120,9 @@ type State = {
   /** With the text of the clipboard, when the browser hands it over. False when there was nothing of ours to paste. */
   paste: (text?: string) => boolean
   duplicate: () => void
+  /** The table of the next layer, connected to this one: silver after bronze, gold after silver. True when it was added. */
+  addNextLayer: (id: string) => boolean
+  setNaming: (patch: Partial<Naming>) => void
   arrange: (spacing: Spacing) => void
   /** Makes a node taller without adding an undo step: it follows from the text just written. */
   growTo: (id: string, height: number) => void
@@ -177,7 +184,7 @@ function listBoards(): BoardMeta[] {
   return out.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 'aspects' | 'stages' | 'look' | 'practice'>): Board {
+export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 'aspects' | 'stages' | 'look' | 'practice' | 'naming'>): Board {
   // parseBoard keeps only the fields that belong in a file (no selection, no measurements).
   return parseBoard({
     id: s.boardId,
@@ -189,6 +196,7 @@ export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 
     stages: s.stages,
     look: s.look,
     practice: s.practice,
+    naming: s.naming,
   })
 }
 
@@ -234,6 +242,7 @@ const fromBoard = (b: Board) => ({
   stages: b.stages,
   look: b.look,
   practice: b.practice,
+  naming: b.naming,
   past: [],
   future: [],
   guides: [],
@@ -668,6 +677,16 @@ export const useBoard = create<State>((set, get) => {
       const s = selection()
       if (s.nodes.length) insert(cloneInto(s, 1))
     },
+    addNextLayer: (id) => {
+      const { nodes, naming } = get()
+      const from = nodes.find((n) => n.id === id)
+      const next = from && nextTable(from, nodes, naming)
+      if (!next) return false
+      // Its name is left ready to be written over: for gold it is often another.
+      get().addNode(next, { from: id, as: 'source', side: 'right' })
+      return true
+    },
+    setNaming: (patch) => set((s) => ({ naming: { ...s.naming, ...patch } })),
     arrange: (spacing) => {
       if (!get().nodes.length) return
       get().commit()
@@ -878,7 +897,7 @@ function cancelSave() {
 
 /** Selecting or measuring a node also produces new node objects; neither is worth a save. */
 function sameContent(a: State, b: State) {
-  if (a.aspects !== b.aspects || a.look !== b.look || a.stages !== b.stages || a.practice !== b.practice || a.name !== b.name) return false
+  if (a.aspects !== b.aspects || a.look !== b.look || a.stages !== b.stages || a.practice !== b.practice || a.naming !== b.naming || a.name !== b.name) return false
   if (a.nodes !== b.nodes) {
     if (a.nodes.length !== b.nodes.length) return false
     const same = a.nodes.every((n, i) => {
