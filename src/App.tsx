@@ -44,6 +44,7 @@ export const SHORTCUTS: [string, string][] = [
   ['L', 'Add the table of the next layer after a bronze or a silver one, named after it'],
   ['Enter or double-click', 'Rename the selected item'],
   ['Enter in a description or a note', 'New line. Esc, ⌘Enter or a click outside keep the text'],
+  ['Drag inside a zone', 'Moves the board. A zone is moved from its upper band or its edge'],
   ['Shift + drag', 'Select several items'],
   ['⌘ click', 'Add a component or an arrow to the selection'],
   ['F', 'Follow the data: what comes before and after the selected component'],

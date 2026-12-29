@@ -34,7 +34,7 @@ Every push and pull request runs all four on GitHub Actions, and what reaches `m
 **Draw**
 - Components grouped by what they do: generic ones first, then the Databricks ones. Add them from the left panel, the **Pipeline** menu, keys `1`–`6`, `/`, a right click, or by dropping an arrow on empty space.
 - Arrows for batch, streaming and control. They go around components in their way, with right angles or curves.
-- Zones, notes, multi-line descriptions, and three shapes for each component.
+- Zones, notes, multi-line descriptions, and three shapes for each component. A zone is moved from its upper band or its edge; dragging inside it moves the board.
 - **Replace** (`R`) swaps a component for another and keeps its arrows and everything you wrote. Dropping one from the left panel or the **Pipeline** menu on top of another offers the same.
 - **Drop a component on an arrow** and it goes in the middle: the arrow now passes through it.
 - **Next layer** (`L`): from a bronze table, its silver one, and from that its gold one. Connected, with the same columns and named after it: `orders_raw` gives `orders_curated`, then `orders_serve`. The endings are set per board in the table's panel, and the name is left open so you can write another.
