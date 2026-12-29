@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react'
+import { language, t } from './i18n'
 import { emptyVolume, PERIODS, SIZES, type Volume } from './volume'
 
 export type Kind =
@@ -15,6 +16,12 @@ export type Kind =
 export const KINDS: Kind[] = [
   'source', 'transform', 'storage', 'quality', 'consumer', 'queue', 'box', 'note', 'zone',
 ]
+
+/** What each kind is called. */
+export const KIND_NAMES: Record<Kind, string> = {
+  source: 'Source', transform: 'Transform', storage: 'Storage', quality: 'Quality', consumer: 'Consumer', queue: 'Queue',
+  box: 'Box', note: 'Note', zone: 'Zone',
+}
 
 /** How a kind is drawn. Several kinds share one renderer. */
 export type Shape = 'wide' | 'tile' | 'box' | 'note' | 'zone'
@@ -42,11 +49,17 @@ export const TINTS: Tint[] = ['grey', 'bronze', 'silver', 'gold', 'amber', 'gree
 
 type Named = { kind: Kind; label: string; sub?: string; colour?: Tint | '' }
 
+export type Layer = 'bronze' | 'silver' | 'gold'
+export const LAYERS: Layer[] = ['bronze', 'silver', 'gold']
+/** How the tables of each layer end their names on a board: `orders_raw`, `orders_curated`, `orders_serve`. See layers.ts. */
+export type Naming = Record<Layer, string>
+export const usualNaming = (): Naming => ({ bronze: '_raw', silver: '_curated', gold: '_serve' })
+
 /** The medallion layer a table says it belongs to: `bronze.orders`, `gold_revenue`, “Silver table”… */
-export function layerOf({ kind, label, sub = '' }: Named): 'bronze' | 'silver' | 'gold' | null {
+export function layerOf({ kind, label, sub = '' }: Named): Layer | null {
   if (kind !== 'storage') return null
   const find = (text: string) => /(?:^|[^a-z])(bronze|silver|gold)(?![a-z])/.exec(text.toLowerCase())?.[1]
-  return ((find(label) ?? find(sub)) as 'bronze' | 'silver' | 'gold' | undefined) ?? null
+  return ((find(label) ?? find(sub)) as Layer | undefined) ?? null
 }
 
 /** The classes that give a component its colour, wherever it is drawn: the one picked for it, or its layer's, or its kind's. */
@@ -87,6 +100,7 @@ export type AspectId =
   | 'alerting'
   | 'quality'
   | 'access'
+  | 'audit'
 
 export type AspectValue = { picks: string[]; note: string }
 export type Aspects = Partial<Record<AspectId, AspectValue>>
@@ -166,6 +180,13 @@ export const ASPECTS: AspectDef[] = [
     question: 'Who can see it, and what is hidden from them?',
     options: ['Table grants', 'Row filters', 'Column masks', 'PII tags', 'Service principal'],
   },
+  {
+    id: 'audit',
+    label: 'Audit columns',
+    question: 'What does each row say about where it came from and when it changed?',
+    // Names of columns: they are written the same in every language.
+    options: ['_ingested_at', '_source_file', '_batch_id', '_updated_at', '_is_deleted'],
+  },
 ]
 
 export const ASPECT_BY_ID = Object.fromEntries(ASPECTS.map((a) => [a.id, a])) as Record<AspectId, AspectDef>
@@ -213,6 +234,7 @@ export type Board = {
   stages: Stage[]
   look: Look
   practice: Practice
+  naming: Naming
 }
 
 export type CatalogItem = {
@@ -353,17 +375,40 @@ export const PIPELINE: CatalogItem[] = [
 
 const ALL_ITEMS = CATALOG.flatMap((g) => g.items)
 
+const offers = new Map<CatalogItem, CatalogItem>()
+/**
+ * A component of the catalogue as it is offered in the language of the app: that is the name it gets on the board.
+ * In English it is the very same one.
+ */
+export function offered(item: CatalogItem): CatalogItem {
+  if (language() === 'en') return item
+  let local = offers.get(item)
+  if (!local) {
+    // Still found by what it is called in English.
+    local = { ...item, label: t(item.label), ...(item.sub ? { sub: t(item.sub) } : {}), keywords: `${item.keywords ?? ''} ${item.label} ${item.sub ?? ''}`.trim() }
+    offers.set(item, local)
+  }
+  return local
+}
+
+/** The catalogue in the language of the app. The titles of its groups are translated where they are shown. */
+export const catalog = (): CatalogGroup[] => (language() === 'en' ? CATALOG : CATALOG.map((g) => ({ ...g, items: g.items.map(offered) })))
+
+/** Without capitals or accents, which nobody types in a search. */
+const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
 export function searchCatalog(query: string): CatalogItem[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  if (!words.length) return ALL_ITEMS
-  const hits = ALL_ITEMS.filter((i) => {
-    const hay = `${i.label} ${i.sub ?? ''} ${i.kind} ${i.keywords ?? ''} ${i.databricks ? 'databricks' : ''}`.toLowerCase()
+  const items = ALL_ITEMS.map(offered)
+  const words = plain(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return items
+  const hits = items.filter((i) => {
+    const hay = plain(`${i.label} ${i.sub ?? ''} ${i.kind} ${t(KIND_NAMES[i.kind])} ${i.keywords ?? ''} ${i.databricks ? 'databricks' : ''}`)
     return words.every((w) => hay.includes(w))
   })
   const q = words.join(' ')
   const score = (i: CatalogItem) => {
-    if ([i.label, i.sub ?? ''].some((t) => t.toLowerCase().startsWith(q))) return 0
-    if (i.label.toLowerCase().includes(q)) return 1
+    if ([i.label, i.sub ?? ''].some((text) => plain(text).startsWith(q))) return 0
+    if (plain(i.label).includes(q)) return 1
     return i.keywords?.startsWith(q) ? 2 : 3
   }
   return hits.sort((a, b) => score(a) - score(b))
@@ -381,8 +426,6 @@ export const DEFAULT_SIZE: Record<Shape, { width: number; height: number }> = {
 export const hasAutoColour = ({ kind }: { kind: Kind }) => !isResizable(SHAPE[kind])
 export const pickedColour = (data: NodeData) => (hasAutoColour(data) ? data.colour : data.tint)
 
-const LAYERS = ['bronze', 'silver', 'gold'] as const
-type Layer = (typeof LAYERS)[number]
 const asLayer = (tint: Tint | ''): Layer | null => LAYERS.find((l) => l === tint) ?? null
 
 /** The classes that colour an item on the board, which can be drawn with less colour than was picked. */
@@ -395,7 +438,8 @@ export function drawnColour(data: NodeData, colours: Look['colours']) {
   return ['kind-plain', picked ? `tint-${picked}` : named && `layer-${named}`].filter(Boolean).join(' ')
 }
 
-const KEY_KINDS: [Kind, string][] = [
+/** The names the legend gives to the colours of the kinds. */
+export const KEY_KINDS: [Kind, string][] = [
   ['source', 'Source'], ['queue', 'Queue'], ['transform', 'Ingest & transform'], ['storage', 'Storage'],
   ['consumer', 'Serving & consumers'], ['quality', 'Quality & governance'],
 ]
@@ -450,6 +494,7 @@ export function createNode(item: CatalogItem, position: { x: number; y: number }
       colour: '',
       aspects: {},
       ...DEFAULT_TEXT[item.kind],
+      ...(item.kind === 'zone' ? { sub: t('Zone') } : {}),
       tint: item.tint ?? DEFAULT_TEXT[item.kind]?.tint ?? 'blue',
     },
   }
@@ -583,7 +628,8 @@ export const hasAspect = (v: AspectValue | undefined) => !!v && (v.picks.length 
 
 export function aspectSummary(v: AspectValue | undefined): string {
   if (!v) return ''
-  return [...v.picks, v.note.trim()].filter(Boolean).join(', ')
+  // The options are kept in English in the file, so a board reads the same in every language; the note is in the author's words.
+  return [...v.picks.map((p) => t(p)), v.note.trim()].filter(Boolean).join(', ')
 }
 
 /* ---------- reading boards from disk ---------- */
@@ -595,7 +641,15 @@ const obj = (v: unknown): Record<string, unknown> =>
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
   all.includes(v as T) ? (v as T) : fallback
 
-function cleanAspects(v: unknown): Aspects {
+/** An ending may be left empty, but not long or with line breaks: it is a piece of a name. */
+function cleanNaming(v: unknown): Naming {
+  const src = obj(v)
+  const usual = usualNaming()
+  return Object.fromEntries(LAYERS.map((l) => [l, typeof src[l] === 'string' ? src[l].replace(/\s+/g, '').slice(0, 24) : usual[l]])) as Naming
+}
+
+/** Only the decisions there are, each with something in it. */
+export function cleanAspects(v: unknown): Aspects {
   const src = obj(v)
   const out: Aspects = {}
   for (const { id } of ASPECTS) {
@@ -610,7 +664,7 @@ function cleanAspects(v: unknown): Aspects {
 
 export const emptyPractice = (): Practice => ({ prompt: '', notes: '', minutes: 45, volume: emptyVolume() })
 
-export function emptyBoard(name = 'Untitled board'): Board {
+export function emptyBoard(name = t('Untitled board')): Board {
   return {
     version: 1,
     id: uid(),
@@ -622,6 +676,7 @@ export function emptyBoard(name = 'Untitled board'): Board {
     stages: [],
     look: usualLook(),
     practice: emptyPractice(),
+    naming: usualNaming(),
   }
 }
 
@@ -662,29 +717,29 @@ function cleanStages(raw: unknown): Stage[] {
     const c = obj(s.content)
     const whole = Array.isArray(c.nodes) && Array.isArray(c.edges)
     // Damaged, not open: taking it for the open one would lose both.
-    if (!whole && s.content != null) throw new Error('This file is not a Pizarra board.')
+    if (!whole && s.content != null) throw new Error(t('This file is not a Pizarra board.'))
     const content = whole ? parseContent(c.nodes as unknown[], c.edges as unknown[]) : null
     // Two without content would both claim to be the open one.
     if (!content && stages.some((o) => !o.content)) continue
     const id = str(s.id) && !ids.has(str(s.id)) ? str(s.id) : uid()
     ids.add(id)
-    stages.push({ id, name: str(s.name) || `Stage ${stages.length + 1}`, content })
+    stages.push({ id, name: str(s.name) || t('Stage {n}', { n: stages.length + 1 }), content })
   }
-  if (stages.length && stages.every((s) => s.content)) stages.unshift({ id: uid(), name: 'Open stage', content: null })
+  if (stages.length && stages.every((s) => s.content)) stages.unshift({ id: uid(), name: t('Open stage'), content: null })
   return stages.length > 1 ? stages : []
 }
 
 /** Turns anything into a valid board, or throws when it plainly is not one. */
 export function parseBoard(raw: unknown): Board {
   const b = obj(raw)
-  if (!Array.isArray(b.nodes) || !Array.isArray(b.edges)) throw new Error('This file is not a Pizarra board.')
+  if (!Array.isArray(b.nodes) || !Array.isArray(b.edges)) throw new Error(t('This file is not a Pizarra board.'))
   const content = parseContent(b.nodes, b.edges)
-  if (b.nodes.length && !content.nodes.length) throw new Error('This file is not a Pizarra board.')
+  if (b.nodes.length && !content.nodes.length) throw new Error(t('This file is not a Pizarra board.'))
   const p = obj(b.practice)
   return {
     version: 1,
     id: str(b.id) || uid(),
-    name: str(b.name, 'Untitled board') || 'Untitled board',
+    name: str(b.name) || t('Untitled board'),
     updatedAt: num(b.updatedAt, Date.now()),
     ...content,
     aspects: cleanAspects(b.aspects),
@@ -696,6 +751,7 @@ export function parseBoard(raw: unknown): Board {
       minutes: Math.min(240, Math.max(1, num(p.minutes, 45))),
       volume: cleanVolume(p.volume),
     },
+    naming: cleanNaming(b.naming),
   }
 }
 

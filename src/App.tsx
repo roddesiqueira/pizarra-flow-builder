@@ -3,17 +3,18 @@ import {
   SelectionMode, useReactFlow,
 } from '@xyflow/react'
 import {
-  Brush, CircleHelp, Cloud, CloudAlert, FileJson, Group, Image, PanelLeft, PanelRight, Presentation, Redo2, SquareDashed, StickyNote, Tags, Undo2, Waypoints, X,
+  Brush, CircleHelp, Cloud, CloudAlert, FileJson, FileText, Group, Image, PanelLeft, PanelRight, Presentation, Redo2, SquareDashed, StickyNote, Tags, Undo2, Waypoints, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Appearance } from './Appearance'
 import { ArrowMarkers, ArrowWays, edgeTypes, LitContext } from './edges'
-import { exportJson, exportPng } from './exporting'
+import { exportJson, exportMarkdown, exportPng } from './exporting'
 import { GuideLines } from './GuideLines'
+import { LANGS, type Lang, language, setLanguage, t, tParts } from './i18n'
 import { Inspector } from './Inspector'
 import { Legend } from './Legend'
 import { keys } from './keys'
-import { type CatalogItem, createNode, DEFAULT_SIZE, facing, type BoardEdge, type BoardNode, PIPELINE, rectOf, SHAPE, stackZones } from './model'
+import { type CatalogItem, createNode, DEFAULT_SIZE, facing, type BoardEdge, type BoardNode, offered, PIPELINE, rectOf, SHAPE, stackZones } from './model'
 import { nodeTypes } from './nodes'
 import { DRAG_TYPE, dragging, Palette } from './Palette'
 import { PipelineMenu } from './PipelineMenu'
@@ -28,13 +29,19 @@ import { Stages } from './Stages'
 import { useBoard } from './store'
 import { type Lit, litZone, traceOf, zonesInOrder } from './walk'
 
-const SHORTCUTS: [string, string][] = [
+/** A phone or a small tablet, where the side panels do not fit beside the board. The same width as in styles.css. */
+const isSmall = () => typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches
+
+/** In English: they are translated where they are shown. */
+export const SHORTCUTS: [string, string][] = [
   ['/', 'Add a component by name'],
   ['Right-click or double-click', 'Add a component right there'],
   ['Drag an arrow to empty space', 'Add the next component, already connected. Arrows can also leave from the top and the bottom'],
   ['1 – 6', 'Source, Transform, Storage, Quality, Consumer, Queue'],
   ['R', 'Replace the selected component with another. It keeps its arrows'],
   ['Drop a component on another', 'Replace it, or add the new one separately'],
+  ['Drop a component on an arrow', 'Put it in the middle: the arrow goes through it'],
+  ['L', 'Add the table of the next layer after a bronze or a silver one, named after it'],
   ['Enter or double-click', 'Rename the selected item'],
   ['Enter in a description or a note', 'New line. Esc, ⌘Enter or a click outside keep the text'],
   ['Shift + drag', 'Select several items'],
@@ -43,7 +50,8 @@ const SHORTCUTS: [string, string][] = [
   ['P', 'Present: ← → go from zone to zone, ↑ ↓ from stage to stage, Esc ends'],
   ['⌘A', 'Select everything'],
   ['⌘D', 'Duplicate'],
-  ['⌘C  ⌘V', 'Copy and paste, also between boards'],
+  ['⌘C  ⌘X  ⌘V', 'Copy, cut and paste, also between boards and browser tabs'],
+  ['⌥⌘C  ⌥⌘V', 'Copy the decisions of one piece and paste them on the selected ones'],
   ['⌘Z  ⇧⌘Z', 'Undo and redo'],
   ['⌫', 'Delete'],
 ]
@@ -91,26 +99,34 @@ function Workspace() {
   const shown = zones[step - 1]
   const picked = nodes.filter((n) => n.selected)
   const origin = following && !present && picked.length === 1 && picked[0]!.type !== 'zone' ? picked[0]! : undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only which component it is matters, not where it has been moved to
   const trace = useMemo(() => (origin ? traceOf(origin.id, edges) : null), [origin?.id, edges])
   const inZone = useMemo(() => (shown ? litZone(shown.id, nodes, edges) : null), [shown, nodes, edges])
   // Zones are only the background here, so they stay as they are.
   const background = JSON.stringify(trace ? nodes.filter((n) => n.type === 'zone').map((n) => n.id) : [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only which component it is matters, not where it has been moved to
   const onTrace = useMemo(
     (): Lit | null =>
       trace && origin ? { nodes: new Set([origin.id, ...trace.before, ...trace.after, ...(JSON.parse(background) as string[])]), edges: trace.edges } : null,
     [trace, origin?.id, background],
   )
   const lit = inZone ?? onTrace
-  const drawnEdges = useMemo(() => dim(edges, lit?.edges), [edges, lit])
   const canvas = useRef<HTMLDivElement>(null)
-  const [left, setLeft] = useState(true)
-  const [right, setRight] = useState(true)
+  // On a small screen the panels lie over the board, so they start closed.
+  const [left, setLeft] = useState(() => !isSmall())
+  const [right, setRight] = useState(() => !isSmall())
   const [tab, setTab] = useState<Tab | null>(null)
   const [help, setHelp] = useState(false)
   const [styling, setStyling] = useState(false)
   const [quick, setQuick] = useState<QuickAddAt | null>(null)
   /** The component under what is being dragged, and then the question about it. */
   const [over, setOver] = useState<string | null>(null)
+  /** The arrow under what is being dragged: let go of there, it goes in the middle of it. */
+  const [overEdge, setOverEdge] = useState<string | null>(null)
+  const drawnEdges = useMemo(() => {
+    const drawn = dim(edges, lit?.edges)
+    return overEdge ? drawn.map((e) => (e.id === overEdge ? { ...e, className: 'is-drop' } : e)) : drawn
+  }, [edges, lit, overEdge])
   const [question, setQuestion] = useState<Asked | null>(null)
   const asked = question && nodes.some((n) => n.id === question.id) ? question : null
   const target = asked?.id ?? over
@@ -186,6 +202,7 @@ function Workspace() {
     const onEnd = () => {
       dragging.item = null
       setOver(null)
+      setOverEdge(null)
     }
     window.addEventListener('dragend', onEnd)
     return () => window.removeEventListener('dragend', onEnd)
@@ -207,6 +224,12 @@ function Workspace() {
     const node = id && item ? useBoard.getState().nodes.find((n) => n.id === id) : undefined
     return node && item && differs(node.data, item) ? node.id : null
   }
+  /** The arrow an item would go in the middle of. Zones and notes are not part of a flow. */
+  const edgeAt = (el: EventTarget, item: CatalogItem | null) => {
+    if (!(el instanceof Element) || !item || item.kind === 'zone' || item.kind === 'note') return null
+    const id = el.closest<SVGElement>('.react-flow__edge')?.dataset.id ?? el.closest<HTMLElement>('.edge-label')?.dataset.edge
+    return id && useBoard.getState().edges.some((e) => e.id === id) ? id : null
+  }
   const ask = (id: string, item: CatalogItem, drop: { x: number; y: number }) => {
     const node = document.querySelector(`.react-flow__node[data-id="${CSS.escape(id)}"]`)!.getBoundingClientRect()
     setQuestion({ id, item, drop, node, canvas: canvas.current!.getBoundingClientRect() })
@@ -224,7 +247,7 @@ function Workspace() {
   }
 
   /** Drops the item centred on a point of the screen, stepping aside if something is already there. */
-  const addAt = (item: CatalogItem, screen: { x: number; y: number }, link?: QuickAddAt['connect'], avoid = false) => {
+  const addAt = (item: CatalogItem, screen: { x: number; y: number }, link?: QuickAddAt['connect'], avoid = false, onto?: string | null) => {
     const p = flow.screenToFlowPosition(screen)
     const shape = SHAPE[item.kind]
     const size = DEFAULT_SIZE[shape]
@@ -265,7 +288,8 @@ function Workspace() {
         position.y += 32
       }
     }
-    store.addNode(createNode(item, { x: Math.round(position.x), y: Math.round(position.y) }), link)
+    const node = createNode(item, { x: Math.round(position.x), y: Math.round(position.y) })
+    if (!onto || !store.splitEdge(onto, node)) store.addNode(node, link)
     // Looking for a free place can end out of view.
     if (avoid) reveal()
   }
@@ -296,7 +320,7 @@ function Workspace() {
     try {
       await exportPng()
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'The image could not be exported.')
+      setMessage(e instanceof Error ? e.message : t('The image could not be exported.'))
     } finally {
       setExporting(false)
     }
@@ -340,6 +364,14 @@ function Workspace() {
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()
       const s = useBoard.getState()
+      // By the key itself: with Alt, a Mac writes another letter.
+      if (mod && e.altKey && (e.code === 'KeyC' || e.code === 'KeyV')) {
+        const picked = [...s.nodes, ...s.edges].filter((x) => x.selected).map((x) => x.id)
+        if (e.code === 'KeyV') s.pasteAspects(picked)
+        else if (picked.length === 1) s.copyAspects(picked[0]!)
+        e.preventDefault()
+        return
+      }
       if (mod) {
         if (key === 'z') e.shiftKey ? s.redo() : s.undo()
         else if (key === 'y') s.redo()
@@ -348,14 +380,8 @@ function Workspace() {
           followCopy()
         }
         else if (key === 'a') s.selectAll()
-        else if (key === 'v') {
-          s.paste()
-          followCopy()
-        }
-        else if (key === 'c' && !e.shiftKey) {
-          // Leave the shortcut to the browser when there is text selected or nothing to copy.
-          if (window.getSelection()?.toString() || !s.copy()) return
-        } else return
+        // Copy, cut and paste are left to the browser, which then says what is on the clipboard: see below.
+        else return
         e.preventDefault()
         return
       }
@@ -371,6 +397,13 @@ function Workspace() {
         else startPresenting()
         return
       }
+      if (key === 'l') {
+        const picked = s.nodes.filter((n) => n.selected)
+        if (picked.length !== 1 || !s.addNextLayer(picked[0]!.id)) return
+        e.preventDefault()
+        reveal()
+        return
+      }
       if (key === 'r') {
         const picked = s.nodes.filter((n) => n.selected)
         if (picked.length !== 1 || !canReplace(picked[0]!.data)) return
@@ -381,7 +414,7 @@ function Workspace() {
       const quickItem = /^[1-6]$/.test(key) ? PIPELINE[Number(key) - 1] : undefined
       if (quickItem) {
         e.preventDefault()
-        addInView(quickItem)
+        addInView(offered(quickItem))
         return
       }
       const onButton = e.target instanceof HTMLElement && e.target.closest('button, a, summary, #appearance')
@@ -392,8 +425,34 @@ function Workspace() {
         s.setEditing(picked[0]!.id)
       }
     }
+    // Through the clipboard of the system, so that what is copied can be pasted in another tab or window.
+    const busy = (e: ClipboardEvent) => !!quick || !!asked || !!present || isTyping(e.target)
+    const onCopy = (e: ClipboardEvent) => {
+      // Text that is selected on the page is what the browser copies.
+      if (busy(e) || window.getSelection()?.toString()) return
+      const text = useBoard.getState().copy()
+      if (!text || !e.clipboardData) return
+      e.clipboardData.setData('text/plain', text)
+      e.preventDefault()
+      if (e.type === 'cut') useBoard.getState().removeSelected()
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      if (busy(e)) return
+      // A browser that does not hand the text over still pastes what was copied in this tab.
+      if (!useBoard.getState().paste(e.clipboardData?.getData('text/plain') || undefined)) return
+      e.preventDefault()
+      followCopy()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCopy)
+    document.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCopy)
+      document.removeEventListener('paste', onPaste)
+    }
   })
 
   useEffect(() => {
@@ -403,7 +462,7 @@ function Workspace() {
   }, [message])
 
   useEffect(() => {
-    document.title = `${name || 'Untitled board'} · Pizarra - Flow Builder`
+    document.title = `${name || t('Untitled board')} · Pizarra - Flow Builder`
   }, [name])
 
   const valid = (c: Connection | BoardEdge) => {
@@ -456,65 +515,84 @@ function Workspace() {
           <span className="slash">/</span>
           <input
             className="board-name"
-            aria-label="Board name"
+            aria-label={t('Board name')}
             value={name}
-            placeholder="Untitled board"
+            placeholder={t('Untitled board')}
             onChange={(e) => store.setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
           <span className={`save save-${save}`} role="status">
             {save === 'error' ? <CloudAlert size={16} /> : <Cloud size={16} />}
-            {save === 'saved' ? 'Saved' : save === 'saving' ? 'Saving…' : 'Not saved: browser storage is full or blocked'}
+            {save === 'saved' ? t('Saved') : save === 'saving' ? t('Saving…') : t('Not saved: browser storage is full or blocked')}
           </span>
           <div className="spacer" />
-          <button type="button" className="ghost" onClick={runExport} disabled={exporting}>
-            <Image size={15} /> {exporting ? 'Exporting…' : 'PNG'}
+          <button type="button" className="ghost" title={t('A picture of the board')} onClick={runExport} disabled={exporting}>
+            <Image size={15} /> <span>{exporting ? t('Exporting…') : 'PNG'}</span>
           </button>
-          <button type="button" className="ghost" onClick={exportJson}>
-            <FileJson size={15} /> JSON
+          <button type="button" className="ghost" title={t('The board as a file that can be opened again')} onClick={exportJson}>
+            <FileJson size={15} /> <span>JSON</span>
           </button>
-          <button type="button" className="round" aria-label="Shortcuts" aria-expanded={help} onClick={() => setHelp(!help)}>
+          <button type="button" className="ghost" title={t('The design as a document: components, decisions and what the checklist still misses')} disabled={!nodes.length} onClick={exportMarkdown}>
+            <FileText size={15} /> <span>{t('Doc')}</span>
+          </button>
+          <select className="lang" aria-label={t('Language')} title={t('Language')} value={language()} onChange={(e) => setLanguage(e.target.value as Lang)}>
+            {LANGS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="round" aria-label={t('Shortcuts')} aria-expanded={help} onClick={() => setHelp(!help)}>
             <CircleHelp size={18} />
           </button>
         </header>
       )}
 
-      {left && !present && <Palette onAdd={addInView} onError={setMessage} />}
+      {left && !present && (
+        <Palette
+          onAdd={(item) => {
+            addInView(item)
+            // It was lying over the place where the component went.
+            if (isSmall()) setLeft(false)
+          }}
+          onMessage={setMessage}
+        />
+      )}
       {left && !present && <Splitter side="left" />}
 
       <main>
         {!present && (
           <div className="toolbar">
-            <button type="button" className="icon" aria-pressed={left} aria-label="Left panel" title="Left panel" onClick={() => setLeft(!left)}>
+            <button type="button" className="icon" aria-pressed={left} aria-label={t('Left panel')} title={t('Left panel')} onClick={() => setLeft(!left)}>
               <PanelLeft size={17} />
             </button>
             <div className="tool-group">
-              <button type="button" className="icon" aria-label="Undo" title={keys('Undo (⌘Z)')} disabled={!canUndo} onClick={store.undo}>
+              <button type="button" className="icon" aria-label={t('Undo')} title={keys(t('Undo (⌘Z)'))} disabled={!canUndo} onClick={store.undo}>
                 <Undo2 size={17} />
               </button>
-              <button type="button" className="icon" aria-label="Redo" title={keys('Redo (⇧⌘Z)')} disabled={!canRedo} onClick={store.redo}>
+              <button type="button" className="icon" aria-label={t('Redo')} title={keys(t('Redo (⇧⌘Z)'))} disabled={!canRedo} onClick={store.redo}>
                 <Redo2 size={17} />
               </button>
               <i />
-              <button type="button" className="icon" aria-label="Add a zone" title="Add a zone" onClick={() => addInView({ kind: 'zone', label: 'Zone' })}>
+              <button type="button" className="icon" aria-label={t('Add a zone')} title={t('Add a zone')} onClick={() => addInView({ kind: 'zone', label: 'Zone' })}>
                 <SquareDashed size={17} />
               </button>
-              <button type="button" className="icon" aria-label="Add a note" title="Add a note" onClick={() => addInView({ kind: 'note', label: 'Note' })}>
+              <button type="button" className="icon" aria-label={t('Add a note')} title={t('Add a note')} onClick={() => addInView({ kind: 'note', label: 'Note' })}>
                 <StickyNote size={17} />
               </button>
               <i />
-              <button type="button" className="icon" aria-pressed={look.decisions} aria-label="Show decisions on the board" title="Show decisions on the board" onClick={() => store.setLook({ decisions: !look.decisions })}>
+              <button type="button" className="icon" aria-pressed={look.decisions} aria-label={t('Show decisions on the board')} title={t('Show decisions on the board')} onClick={() => store.setLook({ decisions: !look.decisions })}>
                 <Tags size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={zonesCarry} aria-label="Zones move their content" title={zonesCarry ? 'Zones move their content: on' : 'Zones move their content: off'} onClick={store.toggleZonesCarry}>
+              <button type="button" className="icon" aria-pressed={zonesCarry} aria-label={t('Zones move their content')} title={zonesCarry ? t('Zones move their content: on') : t('Zones move their content: off')} onClick={store.toggleZonesCarry}>
                 <Group size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={following} aria-label="Follow the data" title="Follow the data through the selected component (F)" onClick={store.toggleFollowing}>
+              <button type="button" className="icon" aria-pressed={following} aria-label={t('Follow the data')} title={t('Follow the data through the selected component (F)')} onClick={store.toggleFollowing}>
                 <Waypoints size={17} />
               </button>
             </div>
             <div className="tool-end">
-              <button type="button" className="icon" aria-label="Present" title="Present (P)" disabled={!nodes.length} onClick={startPresenting}>
+              <button type="button" className="icon" aria-label={t('Present')} title={t('Present (P)')} disabled={!nodes.length} onClick={startPresenting}>
                 <Presentation size={17} />
               </button>
               <button
@@ -525,7 +603,7 @@ function Workspace() {
                   if (!clock.running && !tab) setTab('prompt')
                 }}
               >
-                {clock.running ? `Pause ${formatClock(clock.left)}` : clock.left < minutes * 60 ? 'Resume' : 'Start practice'}
+                {clock.running ? t('Pause {clock}', { clock: formatClock(clock.left) }) : clock.left < minutes * 60 ? t('Resume') : t('Start practice')}
               </button>
               <button
                 ref={stylingButton}
@@ -534,13 +612,13 @@ function Workspace() {
                 aria-pressed={styling}
                 aria-expanded={styling}
                 aria-controls="appearance"
-                aria-label="Board appearance"
-                title="Board appearance"
+                aria-label={t('Board appearance')}
+                title={t('Board appearance')}
                 onClick={() => (styling ? closeStyling() : setStyling(true))}
               >
                 <Brush size={17} />
               </button>
-              <button type="button" className="icon" aria-pressed={right} aria-label="Right panel" title="Right panel" onClick={() => setRight(!right)}>
+              <button type="button" className="icon" aria-pressed={right} aria-label={t('Right panel')} title={t('Right panel')} onClick={() => setRight(!right)}>
                 <PanelRight size={17} />
               </button>
             </div>
@@ -562,14 +640,22 @@ function Workspace() {
             if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'copy'
-            setOver(targetAt(e.target, dragging.item))
+            const node = targetAt(e.target, dragging.item)
+            setOver(node)
+            setOverEdge(node ? null : edgeAt(e.target, dragging.item))
           }}
           onDragEnter={(e) => {
             // Letting go over the menu cancels.
-            if (e.target instanceof Element && e.target.closest('.pipeline-menu')) setOver(null)
+            if (e.target instanceof Element && e.target.closest('.pipeline-menu')) {
+              setOver(null)
+              setOverEdge(null)
+            }
           }}
           onDragLeave={(e) => {
-            if (!(e.relatedTarget instanceof globalThis.Node && e.currentTarget.contains(e.relatedTarget))) setOver(null)
+            if (!(e.relatedTarget instanceof globalThis.Node && e.currentTarget.contains(e.relatedTarget))) {
+              setOver(null)
+              setOverEdge(null)
+            }
           }}
           onDrop={(e) => {
             const raw = e.dataTransfer.getData(DRAG_TYPE)
@@ -578,8 +664,11 @@ function Workspace() {
             const item = JSON.parse(raw) as CatalogItem
             const drop = { x: e.clientX, y: e.clientY }
             const id = targetAt(e.target, item)
+            const edge = id ? null : edgeAt(e.target, item)
             setOver(null)
+            setOverEdge(null)
             if (id) ask(id, item, drop)
+            else if (edge) addAt(item, drop, undefined, false, edge)
             // Over one just like it there is nothing to replace, but it must not cover it either.
             else addAt(item, drop, undefined, canReplace(item) && e.target instanceof Element && !!e.target.closest('.react-flow__node:not(.react-flow__node-zone)'))
           }}
@@ -681,20 +770,20 @@ function Workspace() {
             <div className="follow" role="status">
               {origin && trace ? (
                 <span>
-                  <strong>{origin.data.label.split('\n')[0] || 'Unnamed'}</strong>{' '}
-                  {trace.before.size + trace.after.size ? `${trace.before.size} before it · ${trace.after.size} after it` : 'is not connected to anything'}
+                  <strong>{origin.data.label.split('\n')[0] || t('Unnamed')}</strong>{' '}
+                  {trace.before.size + trace.after.size ? t('{before} before it · {after} after it', { before: trace.before.size, after: trace.after.size }) : t('is not connected to anything')}
                 </span>
               ) : (
-                <span>Select a component to see what comes before and after it</span>
+                <span>{t('Select a component to see what comes before and after it')}</span>
               )}
-              <button type="button" className="icon" aria-label="Stop following the data" title="Stop following the data (F)" onClick={store.toggleFollowing}>
+              <button type="button" className="icon" aria-label={t('Stop following the data')} title={t('Stop following the data (F)')} onClick={store.toggleFollowing}>
                 <X size={15} />
               </button>
             </div>
           )}
           {present && (
             <Presenter
-              title={shown ? shown.data.label || shown.data.sub || 'Zone' : name || 'The whole design'}
+              title={shown ? shown.data.label || shown.data.sub || t('Zone') : name || t('The whole design')}
               step={step}
               steps={zones.length + 1}
               clock={clock.running ? formatClock(clock.left) : null}
@@ -705,11 +794,11 @@ function Workspace() {
           {look.legend && <Legend />}
           {nodes.length === 0 && !present && (
             <div className="empty">
-              <h1>Start with where the data comes from</h1>
-              <p>
-                Press <kbd>1</kbd> for a source, or right-click anywhere to add a component.
-              </p>
-              <p>Point at it and drag from one of its edges to connect the next one.</p>
+              <h1>{t('Start with where the data comes from')}</h1>
+              <p className="with-pointer">{tParts('Press {key} for a source, or right-click anywhere to add a component.', { key: <kbd key="key">1</kbd> })}</p>
+              <p className="with-pointer">{t('Point at it and drag from one of its edges to connect the next one.')}</p>
+              <p className="with-touch">{tParts('Tap {menu}, above, to add a source.', { menu: <strong key="menu">{t('Pipeline')}</strong> })}</p>
+              <p className="with-touch">{t('Tap it and drag from one of its edges to connect the next one.')}</p>
             </div>
           )}
         </div>
@@ -748,13 +837,13 @@ function Workspace() {
         />
       )}
       {help && (
-        <div className="help" role="dialog" aria-label="Shortcuts" tabIndex={0}>
-          <h2>Shortcuts</h2>
+        <div className="help" role="dialog" aria-label={t('Shortcuts')} tabIndex={0}>
+          <h2>{t('Shortcuts')}</h2>
           <dl>
             {SHORTCUTS.map(([k, what]) => (
               <div key={k}>
-                <dt>{keys(k)}</dt>
-                <dd>{keys(what)}</dd>
+                <dt>{keys(t(k))}</dt>
+                <dd>{keys(t(what))}</dd>
               </div>
             ))}
           </dl>

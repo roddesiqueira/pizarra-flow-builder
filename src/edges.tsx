@@ -1,6 +1,7 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, type InternalNode, Position, useInternalNode, useInternalNodes } from '@xyflow/react'
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { t } from './i18n'
 import { InlineText } from './InlineText'
 import type { Rect } from './elbow'
 import { labelSize } from './layout'
@@ -95,13 +96,14 @@ function FlowEdge(p: EdgeProps<BoardEdge>) {
         <EdgeLabelRenderer>
           <div
             className={`edge-label nopan ${lit && !lit.edges.has(p.id) ? 'is-dim' : ''}`}
+            data-edge={p.id}
             style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
           >
             {(label || editing) && (
               <InlineText
                 value={label}
                 editing={editing}
-                placeholder="Label"
+                placeholder={t('Label')}
                 className="edge-text"
                 onStart={() => setEditing(p.id)}
                 onDone={(v) => {

@@ -1,11 +1,13 @@
 import { Handle, type NodeProps, NodeResizer, NodeToolbar, Position, useUpdateNodeInternals } from '@xyflow/react'
-import { AlignLeft, Copy, KeyRound, Replace, Trash2 } from 'lucide-react'
+import { AlignLeft, Copy, KeyRound, Layers, Replace, Trash2 } from 'lucide-react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useClickAway } from './clickAway'
+import { t, tk } from './i18n'
 import { AspectIcon, KindIcon, ShapeIcon } from './icons'
 import { InlineText } from './InlineText'
 import { type Aspects, ASPECTS, aspectSummary, type BoardNode, CARD_SHAPES, type CardShape, drawnColour, hasAspect, type Kind, parseColumns } from './model'
 import { keys } from './keys'
+import { after, layerIn, layerName } from './layers'
 import { ReplaceContext } from './replace'
 import { focusNode, useReveal } from './reveal'
 import { SHAPE_NAME } from './shapes'
@@ -14,7 +16,7 @@ import { useBoard } from './store'
 type P = NodeProps<BoardNode>
 
 /** Shown on a wide card that has no detail of its own. */
-const KIND_NAME: Partial<Record<Kind, string>> = { source: 'Source', storage: 'Storage' }
+const KIND_NAME: Partial<Record<Kind, string>> = { source: tk('Source'), storage: tk('Storage') }
 
 function useLabel(id: string, label: string) {
   const editing = useBoard((s) => s.editing === id)
@@ -44,7 +46,7 @@ function Description({ id, text, className = 'node-text' }: { id: string; text: 
       value={text}
       editing={editing}
       lines
-      placeholder="Description"
+      placeholder={t('Description')}
       className={className}
       onStart={() => setEditing(textOf(id))}
       onDone={(v) => {
@@ -78,14 +80,14 @@ function ShapeMenu({ id, shape }: { id: string; shape: CardShape }) {
         button.current?.focus({ preventScroll: true })
       }}
     >
-      <button ref={button} type="button" title="Change the shape" aria-label="Change the shape" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button ref={button} type="button" title={t('Change the shape')} aria-label={t('Change the shape')} aria-expanded={open} onClick={() => setOpen(!open)}>
         <ShapeIcon shape={shape} size={15} />
       </button>
       {open && (
-        <div role="group" aria-label="Shape">
+        <div role="group" aria-label={t('Shape')}>
           {CARD_SHAPES.map((s) => (
             <button key={s} type="button" aria-pressed={s === shape} onClick={() => pick(s)}>
-              <ShapeIcon shape={s} size={15} /> {SHAPE_NAME[s]}
+              <ShapeIcon shape={s} size={15} /> {t(SHAPE_NAME[s])}
             </button>
           ))}
         </div>
@@ -96,27 +98,41 @@ function ShapeMenu({ id, shape }: { id: string; shape: CardShape }) {
 
 function Tools({ id, selected, shape }: { id?: string; selected: boolean; shape?: CardShape }) {
   const single = useBoard((s) => selected && s.nodes.filter((n) => n.selected).length === 1)
-  const { duplicate, removeSelected } = useBoard.getState()
+  const { duplicate, removeSelected, addNextLayer } = useBoard.getState()
   const reveal = useReveal()
+  const next = useBoard((s) => {
+    const node = single && id ? s.nodes.find((n) => n.id === id) : undefined
+    return node ? after(layerIn(node.data, s.naming)) : null
+  })
   const openReplace = useContext(ReplaceContext)
   // By default it goes just above its node, and zones are so far back that the canvas would take the clicks.
   return (
     <NodeToolbar isVisible={single} position={Position.Top} offset={18} className="node-tools" style={{ zIndex: 5 }}>
       {id && shape && <ShapeMenu id={id} shape={shape} />}
       {id && shape && (
-        <button type="button" title="Replace with another component (R)" aria-label="Replace with another component" onClick={() => openReplace(id)}>
+        <button type="button" title={t('Replace with another component (R)')} aria-label={t('Replace with another component')} onClick={() => openReplace(id)}>
           <Replace size={15} />
         </button>
       )}
+      {id && next && (
+        <button
+          type="button"
+          title={t('Add its {layer} table (L)', { layer: layerName(next) })}
+          aria-label={t('Add its {layer} table', { layer: layerName(next) })}
+          onClick={() => { if (addNextLayer(id)) reveal() }}
+        >
+          <Layers size={15} />
+        </button>
+      )}
       {id && (
-        <button type="button" title="Write a description" aria-label="Write a description" onClick={() => useBoard.getState().setEditing(textOf(id))}>
+        <button type="button" title={t('Write a description')} aria-label={t('Write a description')} onClick={() => useBoard.getState().setEditing(textOf(id))}>
           <AlignLeft size={15} />
         </button>
       )}
-      <button type="button" title={keys('Duplicate (⌘D)')} aria-label="Duplicate" onClick={() => { duplicate(); reveal() }}>
+      <button type="button" title={keys(t('Duplicate (⌘D)'))} aria-label={t('Duplicate')} onClick={() => { duplicate(); reveal() }}>
         <Copy size={15} />
       </button>
-      <button type="button" className="danger" title={keys('Delete (⌫)')} aria-label="Delete" onClick={removeSelected}>
+      <button type="button" className="danger" title={keys(t('Delete (⌫)'))} aria-label={t('Delete')} onClick={removeSelected}>
         <Trash2 size={15} />
       </button>
     </NodeToolbar>
@@ -155,8 +171,8 @@ export function Decisions({ aspects }: { aspects: Aspects }) {
   return (
     <ul className="decisions">
       {set.map((a) => (
-        <li key={a.id} title={a.label}>
-          <AspectIcon id={a.id} size={12} label={a.label} />
+        <li key={a.id} title={t(a.label)}>
+          <AspectIcon id={a.id} size={12} label={t(a.label)} />
           <span>{aspectSummary(aspects[a.id])}</span>
         </li>
       ))}
@@ -186,6 +202,7 @@ function Columns({ of }: { of: string }) {
     <table className="columns">
       <tbody>
         {columns.map((c, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: two columns can be written the same, and their order is what tells them apart
           <tr key={i}>
             <td className="col-key">{c.key && <KeyRound size={9} aria-hidden />}{c.key}</td>
             <td className="col-name">{c.name}</td>
@@ -203,7 +220,8 @@ const broken = (label: string) => label.includes('\n')
 function WideNode({ id, data, selected }: P) {
   const label = useLabel(id, data.label)
   const { details, colours } = useBoard((s) => s.look)
-  const sub = data.sub || KIND_NAME[data.kind]
+  const kind = KIND_NAME[data.kind]
+  const sub = data.sub || (kind && t(kind))
   return (
     <div className={`wide ${drawnColour(data, colours)} ${selected ? 'is-selected' : ''}`}>
       <Tools id={id} selected={selected} shape="wide" />
@@ -212,7 +230,7 @@ function WideNode({ id, data, selected }: P) {
           <KindIcon kind={data.kind} icon={data.icon} size={20} />
         </div>
         <div className="wide-body">
-          <InlineText {...label} placeholder="Name" className="wide-label" multiline={broken(data.label)} />
+          <InlineText {...label} placeholder={t('Name')} className="wide-label" multiline={broken(data.label)} />
           {details && sub && <div className="wide-sub">{sub}</div>}
         </div>
         <SidePorts id={id} />
@@ -237,7 +255,7 @@ function TileNode({ id, data, selected }: P) {
         <SidePorts id={id} />
       </div>
       <div className="tile-body">
-        <InlineText {...label} placeholder="Name" className="tile-label" multiline={broken(data.label)} />
+        <InlineText {...label} placeholder={t('Name')} className="tile-label" multiline={broken(data.label)} />
         {details && data.sub && <div className="tile-sub">{data.sub}</div>}
       </div>
       <Description id={id} text={data.text} />
@@ -281,7 +299,7 @@ function BoxNode({ id, data, selected, height = 0 }: P) {
             <KindIcon kind={data.kind} icon={data.icon} size={18} />
           </div>
         )}
-        <InlineText {...label} placeholder="Text" className="box-label" multiline />
+        <InlineText {...label} placeholder={t('Text')} className="box-label" multiline />
         {details && data.sub && <div className="tile-sub">{data.sub}</div>}
         <Description id={id} text={data.text} />
         <Columns of={data.columns} />
@@ -315,7 +333,7 @@ function NoteNode({ id, data, selected, width = 0, height = 0 }: P) {
     <div ref={root} className={`note ${drawnColour(data, colours)} ${selected ? 'is-selected' : ''}`}>
       <Resizer id={id} selected={selected} min={[80, needed]} />
       <Tools selected={selected} />
-      <InlineText {...label} placeholder="Double-click to write" className="note-label" lines />
+      <InlineText {...label} placeholder={t('Double-click to write')} className="note-label" lines />
       <SidePorts id={id} />
       <Port id={id} side={Position.Top} />
       <Port id={id} side={Position.Bottom} />
@@ -331,7 +349,7 @@ function ZoneNode({ id, data, selected }: P) {
       <Resizer id={id} selected={selected} min={[140, 100]} />
       <Tools id={id} selected={selected} />
       {data.sub && <span className="zone-tag">{data.sub}</span>}
-      <InlineText {...label} placeholder="Double-click to name" className="zone-label" />
+      <InlineText {...label} placeholder={t('Double-click to name')} className="zone-label" />
       <Description id={id} text={data.text} className="zone-text" />
       <Decisions aspects={data.aspects} />
     </div>

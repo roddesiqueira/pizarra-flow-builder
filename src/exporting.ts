@@ -1,9 +1,10 @@
-import { toBlob } from 'html-to-image'
+import { boardMarkdown } from './document'
+import { t } from './i18n'
 import { type BoardNode, rectOf } from './model'
-import { markExported, toBoard, useBoard } from './store'
+import { markExported, toBackup, toBoard, useBoard } from './store'
 
 const fileName = (name: string) =>
-  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'board'
+  name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || t('board')
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob)
@@ -20,14 +21,29 @@ export function exportJson() {
   markExported()
 }
 
+/** The design as a document: what there is, what was decided and what the checklist still misses. */
+export function exportMarkdown() {
+  const board = toBoard(useBoard.getState())
+  const stage = board.stages.find((s) => !s.content)?.name ?? ''
+  download(new Blob([boardMarkdown(board)], { type: 'text/markdown;charset=utf-8' }), `${fileName(`${board.name} ${stage}`)}.md`)
+}
+
+/** Every board in one file, to keep somewhere safer than the browser. */
+export function exportBackup() {
+  const backup = toBackup(useBoard.getState())
+  const day = new Date(backup.exportedAt).toLocaleDateString('sv')
+  download(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `pizarra-backup-${day}.json`)
+  markExported()
+}
+
 const MARGIN = 48
 const MAX_SIDE = 8000
 
 export async function renderPng(): Promise<Blob> {
   const { nodes } = useBoard.getState()
-  if (!nodes.length) throw new Error('The board is empty: there is nothing to export yet.')
+  if (!nodes.length) throw new Error(t('The board is empty: there is nothing to export yet.'))
   const viewport = document.querySelector<HTMLElement>('.react-flow__viewport')
-  if (!viewport) throw new Error('The canvas is not ready yet.')
+  if (!viewport) throw new Error(t('The canvas is not ready yet.'))
   const rects = [...nodes.map(rectOf), ...arrowLabels(viewport), ...arrowPaths(viewport)]
   const left = Math.min(...rects.map((r) => r.x))
   const top = Math.min(...rects.map((r) => r.y))
@@ -45,7 +61,8 @@ export async function renderPng(): Promise<Blob> {
   }
   const width = Math.ceil((right - left) + MARGIN * 2)
   const height = Math.ceil((bottom - top) + MARGIN * 2)
-  await document.fonts.ready
+  // Only needed here, and the heaviest part of the app: it is fetched the first time a picture is asked for.
+  const [{ toBlob }] = await Promise.all([import('html-to-image'), document.fonts.ready])
   const blob = await toBlob(viewport, {
     backgroundColor: '#f6f7f9',
     width,
@@ -58,7 +75,7 @@ export async function renderPng(): Promise<Blob> {
         el.classList.contains(c),
       ),
   }).finally(() => legend?.remove())
-  if (!blob) throw new Error('The browser could not draw the image.')
+  if (!blob) throw new Error(t('The browser could not draw the image.'))
   return blob
 }
 

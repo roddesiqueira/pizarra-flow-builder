@@ -1,7 +1,8 @@
 import { Search } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { t } from './i18n'
 import { DatabricksMark, KindIcon } from './icons'
-import { type CatalogItem, colourOf, searchCatalog } from './model'
+import { type CatalogItem, colourOf, KIND_NAMES, searchCatalog } from './model'
 import { alternatives, differs } from './replace'
 import { useBoard } from './store'
 
@@ -24,7 +25,7 @@ export function QuickAdd({ at, onPick, onClose }: Props) {
     ? searchCatalog(query).filter((i) => !at.connect || i.kind !== 'zone')
     : query.trim() ? searchCatalog(query).filter((i) => differs(node.data, i)) : groups.flatMap((g) => g.items)
   const titleOf = (i: CatalogItem) => (query.trim() ? undefined : groups.find((g) => g.items[0] === i)?.title)
-  const what = node ? `Replace ${node.data.label.split('\n')[0] || 'this component'} with` : ''
+  const what = node ? t('Replace {name} with', { name: node.data.label.split('\n')[0] || t('this component') }) : ''
 
   useEffect(() => {
     list.current?.querySelectorAll('button')[index]?.scrollIntoView({ block: 'nearest' })
@@ -44,7 +45,7 @@ export function QuickAdd({ at, onPick, onClose }: Props) {
       tabIndex={-1}
       className="quick-add nokey"
       role="dialog"
-      aria-label={what || 'Add to board'}
+      aria-label={what || t('Add to board')}
       style={{
         width: WIDTH,
         maxHeight: HEIGHT,
@@ -57,7 +58,7 @@ export function QuickAdd({ at, onPick, onClose }: Props) {
         <input
           autoFocus
           value={query}
-          placeholder={what ? `${what}…` : at.connect ? 'Connect to…' : 'Add…'}
+          placeholder={what ? `${what}…` : at.connect ? t('Connect to…') : t('Add…')}
           onChange={(e) => {
             setQuery(e.target.value)
             setIndex(0)
@@ -81,7 +82,7 @@ export function QuickAdd({ at, onPick, onClose }: Props) {
       <ul ref={list}>
         {items.map((i, n) => (
           <Fragment key={i.label}>
-          {titleOf(i) && <li className="quick-title">{titleOf(i)}</li>}
+          {titleOf(i) && <li className="quick-title">{t(titleOf(i)!)}</li>}
           <li>
             <button type="button" className={n === index ? 'is-active' : ''} onPointerMove={() => setIndex(n)} onClick={() => onPick(i)}>
               <span className={`mini ${colourOf(i)}`}>
@@ -93,12 +94,12 @@ export function QuickAdd({ at, onPick, onClose }: Props) {
                   <DatabricksMark size={12} />
                 </span>
               )}
-              <small>{i.kind}</small>
+              <small>{t(KIND_NAMES[i.kind]).toLowerCase()}</small>
             </button>
           </li>
           </Fragment>
         ))}
-        {!items.length && (node ? <li className="hint">Nothing to replace it with by that name.</li> : <li className="hint" onMouseDown={(e) => e.preventDefault()}>Press Enter to add a box called “{query.trim()}”.</li>)}
+        {!items.length && (node ? <li className="hint">{t('Nothing to replace it with by that name.')}</li> : <li className="hint" onMouseDown={(e) => e.preventDefault()}>{t('Press Enter to add a box called “{name}”.', { name: query.trim() })}</li>)}
       </ul>
     </div>
   )

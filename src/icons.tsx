@@ -51,7 +51,7 @@ const PLAIN = { box: Square, note: StickyNote, zone: SquareDashed }
 const BY_ASPECT: Record<AspectId, IconName> = {
   schedule: 'calendarClock', freshness: 'clock', delivery: 'send', load: 'arrowInTable', parallelism: 'chip',
   history: 'tableClock', retention: 'trash', late: 'history', errors: 'refresh', alerting: 'notification', quality: 'shieldCheck',
-  access: 'lock',
+  access: 'lock', audit: 'fileDocument',
 }
 
 function Icon({ name, size, label }: { name: IconName; size: number; label?: string }) {
@@ -63,6 +63,7 @@ function Icon({ name, size, label }: { name: IconName; size: number; label?: str
       height={size}
       {...style}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: the drawings are the ones this file ships with, never text someone wrote
       dangerouslySetInnerHTML={{ __html: body }}
     />
   )
@@ -78,6 +79,7 @@ export function KindIcon({ kind, icon, size = 20 }: { kind: Kind; icon?: string;
 }
 
 /** Marks the components that are Databricks products. */
+/* The words of `ICON_CHOICES` are translated where they are shown. */
 export const DatabricksMark = ({ size }: { size: number }) => <Icon name="databricks" size={size} label="Databricks" />
 
 export const AspectIcon = ({ id, size, label }: { id: AspectId; size: number; label?: string }) => (

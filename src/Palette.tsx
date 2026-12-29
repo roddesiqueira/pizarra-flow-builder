@@ -1,9 +1,11 @@
-import { ChevronDown, FilePlus2, FileUp, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, Download, FilePlus2, FileUp, Search, Trash2 } from 'lucide-react'
 import { type DragEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { EXAMPLES } from './examples'
+import { exportBackup } from './exporting'
+import { language, t, tk } from './i18n'
 import { DatabricksMark, KindIcon } from './icons'
-import { CATALOG, type CatalogItem, colourOf, searchCatalog } from './model'
+import { catalog, type CatalogItem, colourOf, searchCatalog } from './model'
 import { useBoard } from './store'
 
 export const DRAG_TYPE = 'application/x-pizarra'
@@ -17,7 +19,7 @@ export function startDrag(e: DragEvent, item: CatalogItem) {
   e.dataTransfer.effectAllowed = 'copy'
 }
 
-type Props = { onAdd: (item: CatalogItem) => void; onError: (message: string) => void }
+type Props = { onAdd: (item: CatalogItem) => void; onMessage: (message: string) => void }
 
 function Card({ item, onAdd }: { item: CatalogItem; onAdd: Props['onAdd'] }) {
   return (
@@ -25,7 +27,7 @@ function Card({ item, onAdd }: { item: CatalogItem; onAdd: Props['onAdd'] }) {
       type="button"
       className="card"
       draggable
-      title={`Add ${item.label}`}
+      title={t('Add {name}', { name: item.label })}
       onDragStart={(e) => startDrag(e, item)}
       onClick={() => onAdd(item)}
     >
@@ -47,7 +49,7 @@ const COLLAPSED = 'pizarra:collapsed'
 function readCollapsed(): string[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(COLLAPSED) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((t) => typeof t === 'string') : []
+    return Array.isArray(saved) ? saved.filter((title) => typeof title === 'string') : []
   } catch {
     return []
   }
@@ -58,7 +60,7 @@ function Components({ onAdd }: Pick<Props, 'onAdd'>) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const searching = query.trim() !== ''
   const toggle = (title: string) => {
-    const next = collapsed.includes(title) ? collapsed.filter((t) => t !== title) : [...collapsed, title]
+    const next = collapsed.includes(title) ? collapsed.filter((other) => other !== title) : [...collapsed, title]
     setCollapsed(next)
     try {
       localStorage.setItem(COLLAPSED, JSON.stringify(next))
@@ -66,19 +68,19 @@ function Components({ onAdd }: Pick<Props, 'onAdd'>) {
       /* it still applies until the page is closed */
     }
   }
-  const groups = searching ? [{ title: 'Results', items: searchCatalog(query) }] : CATALOG
+  const groups = searching ? [{ title: tk('Results'), items: searchCatalog(query) }] : catalog()
   return (
     <>
       <label className="search">
         <Search size={15} aria-hidden />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search component" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search component')} />
       </label>
       <div className="scroll">
         {groups.map((g) => {
           const open = searching || !collapsed.includes(g.title)
           const name = (
             <>
-              {g.title} <span>({g.items.length})</span>
+              {t(g.title)} <span>({g.items.length})</span>
             </>
           )
           return (
@@ -93,7 +95,7 @@ function Components({ onAdd }: Pick<Props, 'onAdd'>) {
                   </button>
                 )}
               </h2>
-              {g.items.length === 0 && <p className="hint">Nothing matches. Add a Box and name it yourself.</p>}
+              {g.items.length === 0 && <p className="hint">{t('Nothing matches. Add a Box and name it yourself.')}</p>}
               {open && (
                 <div className="cards">
                   {g.items.map((i) => (
@@ -109,15 +111,15 @@ function Components({ onAdd }: Pick<Props, 'onAdd'>) {
   )
 }
 
-const ago = (t: number) => {
-  const m = Math.round((Date.now() - t) / 60000)
-  if (m < 1) return 'just now'
-  if (m < 60) return `${m} min ago`
-  if (m < 60 * 24) return `${Math.round(m / 60)} h ago`
-  return new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
+const ago = (when: number) => {
+  const m = Math.round((Date.now() - when) / 60000)
+  if (m < 1) return t('just now')
+  if (m < 60) return t('{n} min ago', { n: m })
+  if (m < 60 * 24) return t('{n} h ago', { n: Math.round(m / 60) })
+  return new Date(when).toLocaleDateString(language(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function Boards({ onError }: Pick<Props, 'onError'>) {
+function Boards({ onMessage }: Pick<Props, 'onMessage'>) {
   const boards = useBoard((s) => s.boards)
   const current = useBoard((s) => s.boardId)
   const currentName = useBoard((s) => s.name)
@@ -134,38 +136,56 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
     try {
       action()
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'That did not work.')
+      onMessage(err instanceof Error ? err.message : t('That did not work.'))
     }
   }
+  /** What is worth keeping in a backup: the ones that are stored, and the open one once something is drawn on it. */
+  const some = useBoard((s) => s.boards.length > 0 || s.nodes.length > 0)
   return (
     <>
       <div className="board-actions">
         <button type="button" onClick={() => attempt(newBoard)}>
-          <FilePlus2 size={15} /> New board
+          <FilePlus2 size={15} /> {t('New board')}
         </button>
         <button type="button" onClick={() => file.current?.click()}>
-          <FileUp size={15} /> Import
+          <FileUp size={15} /> {t('Import')}
         </button>
         <input
           ref={file}
           type="file"
           accept=".json,application/json"
+          multiple
           hidden
           onChange={async (e) => {
             const input = e.currentTarget
-            const f = input.files?.[0]
-            if (!f) return
+            let added = 0
+            let same = 0
+            let backup = false
             try {
-              importBoard(await f.text())
+              for (const f of input.files ?? []) {
+                const text = await f.text()
+                const done = importBoard(text)
+                backup ||= done.added + done.same > 1 || done.same > 0
+                added += done.added
+                same += done.same
+              }
+              // One board just opens; of a backup it has to be said what came of it.
+              if (backup)
+                onMessage(
+                  [
+                    added === 1 ? t('1 board brought back.') : t('{n} boards brought back.', { n: added }),
+                    same === 1 ? t('1 was already here.') : same ? t('{n} were already here.', { n: same }) : '',
+                  ].filter(Boolean).join(' '),
+                )
             } catch (err) {
-              onError(err instanceof Error ? err.message : 'The file could not be read.')
+              onMessage(err instanceof Error ? err.message : t('The file could not be read.'))
             }
             input.value = ''
           }}
         />
       </div>
-      <ul ref={list} className="boards scroll" tabIndex={-1} aria-label="Boards">
-        {boards.length === 0 && <li className="hint">Boards appear here once you draw something.</li>}
+      <ul ref={list} className="boards scroll" tabIndex={-1} aria-label={t('Boards')}>
+        {boards.length === 0 && <li className="hint">{t('Boards appear here once you draw something.')}</li>}
         {boards.map((b) => (
           <li key={b.id} className={b.id === current ? 'is-current' : ''}>
             {confirming === b.id ? (
@@ -177,7 +197,7 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
                   keep(b.id)
                 }}
               >
-                <span>Delete for good?</span>
+                <span>{t('Delete for good?')}</span>
                 <button
                   type="button"
                   className="danger"
@@ -187,21 +207,21 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
                     list.current?.focus()
                   }}
                 >
-                  Delete
+                  {t('Delete')}
                 </button>
                 <button type="button" autoFocus onClick={() => keep(b.id)}>
-                  Keep
+                  {t('Keep')}
                 </button>
               </div>
             ) : (
               <>
                 <button type="button" className="open" onClick={() => attempt(() => openBoard(b.id))}>
-                  <strong>{(b.id === current ? currentName : b.name) || 'Untitled board'}</strong>
+                  <strong>{(b.id === current ? currentName : b.name) || t('Untitled board')}</strong>
                   <span>
-                    {b.count} item{b.count === 1 ? '' : 's'}{b.stages ? ` · ${b.stages} stages` : ''} · {ago(b.updatedAt)}
+                    {b.count === 1 ? t('1 item') : t('{n} items', { n: b.count })}{b.stages ? ` · ${t('{n} stages', { n: b.stages })}` : ''} · {ago(b.updatedAt)}
                   </span>
                 </button>
-                <button type="button" className="bin" data-bin={b.id} aria-label={`Delete ${b.name}`} onClick={() => setConfirming(b.id)}>
+                <button type="button" className="bin" data-bin={b.id} aria-label={t('Delete {name}', { name: b.name })} onClick={() => setConfirming(b.id)}>
                   <Trash2 size={14} />
                 </button>
               </>
@@ -209,11 +229,16 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
           </li>
         ))}
       </ul>
-      <div className="examples" role="group" aria-label="Start from a template">
-        <h3>Start from a template</h3>
+      <div className="backup">
+        <button type="button" disabled={!some} title={t('One file with every board, to keep outside the browser. Import it to bring them back.')} onClick={() => attempt(exportBackup)}>
+          <Download size={14} aria-hidden /> {t('Back up all boards')}
+        </button>
+      </div>
+      <div className="examples" role="group" aria-label={t('Start from a template')}>
+        <h3>{t('Start from a template')}</h3>
         {EXAMPLES.map((e) => (
           <button key={e.name} type="button" className="example" onClick={() => attempt(() => importBoard(e.json))}>
-            {e.name}
+            {t(e.name)}
           </button>
         ))}
       </div>
@@ -221,18 +246,18 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
   )
 }
 
-export function Palette({ onAdd, onError }: Props) {
+export function Palette({ onAdd, onMessage }: Props) {
   const [tab, setTab] = useState<'components' | 'boards'>('components')
   return (
-    <aside className="palette" aria-label="Components and boards">
+    <aside className="palette" aria-label={t('Components and boards')}>
       <div className="tabs" role="tablist">
-        {(['components', 'boards'] as const).map((t) => (
-          <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-            {t === 'components' ? 'Components' : 'Boards'}
+        {(['components', 'boards'] as const).map((which) => (
+          <button key={which} type="button" role="tab" aria-selected={tab === which} onClick={() => setTab(which)}>
+            {which === 'components' ? t('Components') : t('Boards')}
           </button>
         ))}
       </div>
-      {tab === 'components' ? <Components onAdd={onAdd} /> : <Boards onError={onError} />}
+      {tab === 'components' ? <Components onAdd={onAdd} /> : <Boards onMessage={onMessage} />}
     </aside>
   )
 }

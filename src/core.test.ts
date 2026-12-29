@@ -1,19 +1,27 @@
 import { NodeChangeset, type Position } from '@xyflow/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SHORTCUTS } from './App'
+import { ES } from './es'
+import { setLanguage } from './i18n'
+import { PROMPTS } from './prompts'
 import { EXAMPLES } from './examples'
+import { boardMarkdown } from './document'
 import { elbowAround, elbowPoints, type Rect } from './elbow'
 import { ICON_CHOICES, NAMED } from './icons'
 import { arrange } from './layout'
 import {
-  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, contentOf, createNode, emptyBoard, newEdge, parentZones, parseBoard,
+  type AspectId, ASPECTS, type BoardEdge, type BoardNode, CATALOG, catalog, contentOf, KEY_KINDS, KIND_NAMES, createNode, emptyBoard, newEdge, parentZones, parseBoard, usualNaming,
   drawnColour, layerOf, legendOf, parseColumns, rectOf, searchCatalog, stackZones, colourOf, pickedColour,
 } from './model'
 import { lineUp } from './guides'
 import { keys } from './keys'
 import { alternatives, dataAs, differs } from './replace'
-import { reviewBoard } from './review'
+import { ABOUT, NOUNS, reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
-import { flushSave, toBoard, useBoard } from './store'
+import { flushSave, toBackup, toBoard, useBoard } from './store'
+import { layerIn, nameIn, nextTable } from './layers'
+import { commonName, namesIn, renamed } from './repeat'
+import { suggestionsFor } from './suggest'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
 import { litZone, traceOf, zonesInOrder } from './walk'
 
@@ -128,6 +136,135 @@ describe('storage', () => {
     s().importBoard(JSON.stringify(toBoard(s())))
     expect(s().boardId).not.toBe(id)
     expect(s().boards).toHaveLength(2)
+  })
+})
+
+describe('a backup', () => {
+  const drawn = (name: string, label: string) => {
+    s().newBoard()
+    s().setName(name)
+    s().addNode(at('source', label, 0, 0))
+    flushSave()
+  }
+  const text = () => JSON.stringify(toBackup(s()))
+
+  it('has every board with something on it, the open one as it is now', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    s().addNode(at('storage', 'not saved yet', 300, 0))
+    const names = toBackup(s()).boards.map((b) => [b.name, b.nodes.length])
+    // Not the empty one every test starts with.
+    expect(names).toEqual([['Two', 2], ['One', 1]])
+    // Or the next test would find it saved on its way out.
+    flushSave()
+  })
+
+  it('brings the boards back where there are none, and opens the latest', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    localStorage.clear()
+    s().newBoard()
+    expect(s().importBoard(file)).toEqual({ added: 2, same: 0 })
+    expect(s().boards.map((b) => b.name).sort()).toEqual(['One', 'Two'])
+    expect(s().name).toBe('Two')
+    expect(s().nodes).toHaveLength(1)
+  })
+
+  it('adds only what is not here already, and never overwrites a board changed since', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    expect(s().importBoard(file)).toEqual({ added: 0, same: 2 })
+    s().addNode(at('storage', 'later', 300, 0))
+    flushSave()
+    expect(s().importBoard(file)).toEqual({ added: 1, same: 1 })
+    expect(s().boards.filter((b) => b.count).map((b) => [b.name, b.count]).sort()).toEqual([['One', 1], ['Two', 1], ['Two', 2]])
+    // It stays on what was being drawn.
+    expect(s().nodes).toHaveLength(2)
+  })
+
+  it('skips what is not a board, and says so when nothing is', () => {
+    drawn('One', 'a')
+    const file = JSON.parse(text())
+    localStorage.clear()
+    s().newBoard()
+    expect(s().importBoard(JSON.stringify({ ...file, boards: [7, { hello: 1 }, ...file.boards] }))).toEqual({ added: 1, same: 0 })
+    expect(() => s().importBoard(JSON.stringify({ ...file, boards: [7] }))).toThrow('no boards')
+  })
+
+  it('says how many fitted when the storage fills up', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    localStorage.clear()
+    s().newBoard()
+    flushSave()
+    const real = Storage.prototype.setItem
+    let writes = 0
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith('pizarra:board:') && ++writes > 1) throw new Error('full')
+      real.call(this, k, v)
+    })
+    expect(() => s().importBoard(file)).toThrow('Only 1 of 2')
+    spy.mockRestore()
+    expect(s().boards.filter((b) => b.count).length).toBe(1)
+  })
+})
+
+describe('the design as a document', () => {
+  const design = () => {
+    const zone = { ...at('zone', 'Lake_house', 0, 0, { width: 900, height: 300 }) }
+    Object.assign(zone.data, { label: 'Lake_house', sub: 'Databricks', text: 'One copy.', aspects: { alerting: { picks: ['Page on-call'], note: '' } } })
+    const table = at('storage', 'bronze.orders', 400, 40)
+    Object.assign(table.data, { sub: 'Bronze · raw', text: 'Kept as it\narrives.', columns: 'order_id bigint pk\nstatus text', aspects: { load: { picks: ['Append'], note: 'hourly' } } })
+    const note = { ...at('note', 'n', 0, 400) }
+    note.data.label = 'Refunds up to 90 days'
+    const flow = { ...link('shop | db', 'bronze.orders'), data: { label: 'CDC', mode: 'stream' as const, line: 'elbow' as const, aspects: { delivery: { picks: ['At least once'], note: '' } } } }
+    return parseBoard({
+      ...emptyBoard('Orders'),
+      nodes: [zone, at('source', 'shop | db', -300, 40), table, at('consumer', 'Finance', 700, 40), note],
+      edges: [flow, link('bronze.orders', 'Finance')],
+      practice: { prompt: 'Design it.\nBoth audiences.', notes: 'Volume: 2M a day', minutes: 45, volume: { count: '2M', per: 'day', size: '1', unit: 'KB', peak: '' } },
+    })
+  }
+
+  it('says what there is, zone by zone, with what was decided on each piece', () => {
+    const md = boardMarkdown(design())
+    expect(md.startsWith('# Orders\n')).toBe(true)
+    expect(md).toContain('## Prompt\n\n> Design it.\n> Both audiences.')
+    expect(md).toContain('| Events | 23.1/s |')
+    expect(md).toContain('### Lake_house (Databricks)\n\nOne copy.\n\nFor everything inside this zone: **Alerting:** Page on-call')
+    expect(md).toContain('- **bronze.orders** (Storage · Bronze · raw)\n  Kept as it  \n  arrives.\n  - Columns: `order_id bigint PK`, `status text`\n  - Load strategy: Append, hourly')
+    // What is in no zone comes after the zones.
+    expect(md.indexOf('### Outside the zones')).toBeGreaterThan(md.indexOf('### Lake_house'))
+    expect(md).toContain('- **shop \\| db** (Source)')
+    expect(md).toContain('## Notes on the board\n\n- Refunds up to 90 days')
+  })
+
+  it('lists the arrows in a table that what is written cannot break', () => {
+    const md = boardMarkdown(design())
+    expect(md).toContain('| shop \\| db | bronze.orders | Streaming | CDC | Delivery: At least once |')
+    expect(md).toContain('| bronze.orders | Finance | Batch | – | – |')
+  })
+
+  it('ends with the checklist, and names what each missing decision is missing on', () => {
+    const md = boardMarkdown(design())
+    expect(md).toContain('- [x] Every source reaches a consumer')
+    expect(md).toContain('- [ ] Freshness – 0 of 1 consumer (missing: Finance)')
+    expect(md).toContain('- [x] Load strategy – 1 of 1 store')
+    expect(md).toContain('- [x] Alerting')
+  })
+
+  it('is about the open stage, and has little to say of an empty board', () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addStage()
+    s().addNode(at('storage', 'only here', 300, 0))
+    const md = boardMarkdown(toBoard(s()))
+    expect(md).toContain('_Stage: Stage 2_')
+    expect(md).toContain('**only here**')
+    expect(md).toContain('Other stages of this board: Stage 1.')
+    expect(boardMarkdown(emptyBoard('Nothing yet'))).toBe('# Nothing yet\n')
   })
 })
 
@@ -845,6 +982,52 @@ describe('selecting everything', () => {
   })
 })
 
+describe('the clipboard', () => {
+  const two = () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0), { from: 'a', as: 'source' })
+    s().patchNode('a', { text: 'kept' })
+    s().select(['a', 'b'])
+  }
+
+  it('copies what is selected as text, with its inner arrows and nothing of how it is shown', () => {
+    expect(s().copy()).toBeNull()
+    two()
+    const text = s().copy()!
+    const clip = JSON.parse(text)
+    expect(clip.nodes.map((n: BoardNode) => n.id)).toEqual(['a', 'b'])
+    expect(clip.edges).toHaveLength(1)
+    expect(text).not.toContain('selected')
+  })
+
+  it('pastes in another board what the system clipboard brings, each time a step further', () => {
+    two()
+    const text = s().copy()!
+    // As another tab would: it only has the text.
+    s().newBoard()
+    expect(s().paste(text)).toBe(true)
+    expect(s().nodes.map((n) => n.data.text)).toEqual(['kept', ''])
+    expect(s().edges).toHaveLength(1)
+    expect(s().nodes.some((n) => n.id === 'a')).toBe(false)
+    const first = s().nodes[0]!.position
+    expect(s().paste(text)).toBe(true)
+    expect(s().nodes).toHaveLength(4)
+    expect(s().nodes[2]!.position).toEqual({ x: first.x + 32, y: first.y + 32 })
+    s().undo()
+    expect(s().nodes).toHaveLength(2)
+  })
+
+  it('leaves alone a clipboard with something else in it', () => {
+    two()
+    s().copy()
+    for (const other of ['hello', '{"nodes":[]}', '{"pizarra":"clip","nodes":[7]}', '{"pizarra":"clip"']) expect(s().paste(other)).toBe(false)
+    expect(s().nodes).toHaveLength(2)
+    // A browser that says nothing about the clipboard still gets what was copied here.
+    expect(s().paste()).toBe(true)
+    expect(s().nodes).toHaveLength(4)
+  })
+})
+
 describe('the shape of a component', () => {
   const full = () => {
     const n = at('storage', 'a', 100, 100)
@@ -1129,7 +1312,7 @@ describe('small parts', () => {
 
     it('asks only what applies, and describes everything it asks', () => {
       const ids = (nodes: BoardNode[], edges: BoardEdge[]) => reviewBoard(nodes, edges, {}).filter((c) => c.aspect).map((c) => c.id)
-      const always = ['quality', 'access', 'alerting', 'parallelism', 'history', 'retention']
+      const always = ['quality', 'access', 'alerting', 'parallelism', 'history', 'retention', 'audit']
       expect(ids([], [])).toEqual(always)
       const nodes = [at('source', 'a', 0, 0), at('transform', 't', 300, 0), at('storage', 'b', 600, 0), at('consumer', 'c', 900, 0)]
       const edges = [link('a', 't'), link('t', 'b'), link('b', 'c')]
@@ -1448,5 +1631,467 @@ describe('shortcuts', () => {
   it('names the keys of each system', () => {
     expect(['⌘Z  ⇧⌘Z', '⌘ click', '⌘Enter'].map((k) => keys(k, false))).toEqual(['Ctrl+Z  Ctrl+Shift+Z', 'Ctrl+click', 'Ctrl+Enter'])
     expect(keys('⇧⌘Z', true)).toBe('⇧⌘Z')
+  })
+})
+
+describe('the Spanish interface', () => {
+  afterEach(() => setLanguage('en'))
+
+  /** Every text the code hands to `t`, `tk` or `tParts`, read from the source. */
+  const written = () => {
+    const found = new Map<string, string>()
+    for (const [file, source] of Object.entries(import.meta.glob<string>('./*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }))) {
+      if (file.endsWith('.test.ts') || file === './es.ts') continue
+      const call = /(?<![\w.])(?:t|tk|tParts)\(\s*(['"`])/g
+      for (let m = call.exec(source); m; m = call.exec(source)) {
+        let end = call.lastIndex
+        while (end < source.length && source[end] !== m[1]) end += source[end] === '\\' ? 2 : 1
+        const literal = source.slice(call.lastIndex - 1, end + 1)
+        if (m[1] === '`' && literal.includes('${')) continue
+        found.set(new Function(`return ${literal}`)() as string, file)
+      }
+    }
+    return found
+  }
+  /** The texts that are kept in lists and translated where they are shown. */
+  const listed = () => [
+    ...ASPECTS.flatMap((a) => [a.label, a.question, ...a.options]),
+    ...Object.values(ABOUT),
+    ...Object.values(NOUNS).flat(),
+    ...Object.values(KIND_NAMES),
+    ...KEY_KINDS.map(([, name]) => name),
+    ...CATALOG.map((g) => g.title),
+    ...SHORTCUTS.flat().filter((text) => /[a-z]{3}/i.test(text)),
+    ...PROMPTS.flatMap((p) => [p.title, p.body]),
+    ...EXAMPLES.map((e) => e.name),
+  ]
+  /** Names of products and of techniques, which are said the same in Spanish. */
+  const SAME = new Set([
+    'Delta', 'Iceberg', 'Lakebase', 'DAG', 'Databricks', 'Kafka', 'dbt', 'Embeddings', 'Notebook', 'Genie', 'Agent',
+    'Auto Loader', 'Lakeflow Connect', 'Zerobus Ingest', 'Lakeflow Pipelines', 'Lakeflow Jobs', 'Unity Catalog', 'Lakehouse Monitoring',
+    'Volume', 'SQL warehouse', 'Model Serving', 'Lakebase Postgres', 'AI/BI Dashboard', 'Feature store', 'Data lake', 'Data warehouse',
+    'App', 'PostgreSQL', 'Clickstream', 'CSV · JSON', 'Declarative Pipeline', 'Structured Streaming', 'S3 · ADLS · GCS', 'Delta Lake',
+    'Apache Iceberg', 'Apache Hudi', 'Redis', 'SQL Warehouse', 'Expectations', 'Lakeflow Job', 'CDC',
+    '< 1 s', '< 1 min', '< 15 min', '< 1 h', '< 24 h',
+    '_ingested_at', '_source_file', '_batch_id', '_updated_at', '_is_deleted',
+  ])
+
+  it('has every text of the interface in Spanish', () => {
+    const missing = [...new Set([...written().keys(), ...listed()])].filter((text) => !(text in ES) && !SAME.has(text))
+    expect(missing).toEqual([])
+  })
+
+  it('has every icon, component and detail of the catalogue in Spanish, or keeps its name on purpose', () => {
+    const texts = [...ICON_CHOICES.map(([, label]) => label), ...CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? ''])].filter(Boolean)
+    expect([...new Set(texts)].filter((text) => !(text in ES) && !SAME.has(text))).toEqual([])
+  })
+
+  it('keeps the pieces that are filled in', () => {
+    const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
+    expect(Object.entries(ES).filter(([en, es]) => `${holes(en)}` !== `${holes(es)}`)).toEqual([])
+  })
+
+  it('translates nothing that is not said anywhere', () => {
+    const used = new Set([...written().keys(), ...listed(), ...ICON_CHOICES.map(([, label]) => label), ...CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? ''])])
+    expect(Object.keys(ES).filter((text) => !used.has(text))).toEqual([])
+  })
+
+  it('gives each component of the catalogue a name of its own', () => {
+    setLanguage('es')
+    for (const group of catalog()) {
+      const names = group.items.map((i) => i.label)
+      expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+    }
+    // What a name was in English can be told, for the components that are replaced.
+    const all = CATALOG.flatMap((g) => g.items).flatMap((i) => [i.label, i.sub ?? '']).filter((text) => text in ES)
+    const back = new Map<string, string>()
+    for (const text of all) {
+      expect(back.get(ES[text]!) ?? text).toBe(text)
+      back.set(ES[text]!, text)
+    }
+  })
+
+  it('keeps the names of the layers, which is how a table gets its colour', () => {
+    setLanguage('es')
+    const table = createNode(catalog().flatMap((g) => g.items).find((i) => i.label === 'Tabla Silver')!, { x: 0, y: 0 })
+    expect(layerOf(table.data)).toBe('silver')
+  })
+
+  it('offers the catalogue in Spanish and still finds it in English', () => {
+    setLanguage('es')
+    expect(searchCatalog('fuente')[0]!.label).toBe('Fuente')
+    expect(searchCatalog('monitorizacion').map((i) => i.label)).toContain('Monitorización')
+    expect(searchCatalog('object storage').map((i) => i.label)).toContain('Almacenamiento de objetos')
+    expect(createNode(searchCatalog('source')[0]!, { x: 0, y: 0 }).data.label).toBe('Fuente')
+  })
+
+  it('replaces a component the same way in both languages', () => {
+    setLanguage('es')
+    const find = (label: string) => catalog().flatMap((g) => g.items).find((i) => i.label === label)!
+    const stock = createNode(find('Tabla Bronze'), { x: 0, y: 0 })
+    // A table that was never named takes the name of the one that replaces it.
+    expect(dataAs(stock.data, find('Tabla Silver')).label).toBe('Tabla Silver')
+    // One with a name of its own keeps it, and the new type goes to its detail.
+    const named = { ...stock.data, label: 'pedidos' }
+    const next = dataAs(named, find('Tabla Delta'))
+    expect(next.label).toBe('pedidos')
+    expect(differs(stock.data, find('Tabla Bronze'))).toBe(false)
+    expect(differs(stock.data, CATALOG.flatMap((g) => g.items).find((i) => i.label === 'Bronze table')!)).toBe(false)
+  })
+
+  it('reads the board back to you in Spanish', () => {
+    setLanguage('es')
+    s().newBoard()
+    expect(s().name).toBe('Tablero sin título')
+    s().addNode(createNode({ kind: 'source', label: 'Tienda' }, { x: 0, y: 0 }))
+    const checks = reviewBoard(s().nodes, s().edges, {})
+    expect(checks.find((c) => c.id === 'has-source')?.text ?? checks[0]!.text).toBe('Hay al menos una fuente')
+    const doc = boardMarkdown(toBoard(s()))
+    expect(doc).toContain('**Tienda** (Fuente)')
+    expect(doc).toContain('## Checklist')
+    expect(doc).toContain('- [ ] Planificación – 0 de 1 fuente (falta en: Tienda)')
+    flushSave()
+  })
+
+  it('writes the volume on an arrow in the language of the app, and reads either', () => {
+    setLanguage('es')
+    const written = withVolume('', { events: '80k/s', speed: '120 MB/s' })
+    expect(written).toBe('80k eventos/s · 120 MB/s')
+    // Writing it again replaces it, in whichever language it was written.
+    expect(withVolume(`Clics · ${written}`, { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
+    expect(withVolume('Clics · 80k events/s · 120 MB/s', { events: '5/s', speed: '1 MB/s' })).toBe('Clics · 5 eventos/s · 1 MB/s')
+  })
+})
+
+describe('what is usual for a piece', () => {
+  const item = (label: string) => CATALOG.flatMap((g) => g.items).find((i) => i.label === label)!
+  const made = (label: string, id = label) => ({ ...createNode(item(label), { x: 0, y: 0 }), id })
+  const stream = (e: BoardEdge): BoardEdge => ({ ...e, data: { ...e.data!, mode: 'stream' } })
+  const options = (target: BoardNode | BoardEdge, nodes: BoardNode[] = [], edges: BoardEdge[] = []) =>
+    suggestionsFor(target, nodes, edges)?.items.map((s) => `${s.aspect}: ${s.option}`) ?? []
+
+  it('goes by its layer, its kind and the icon it came with', () => {
+    expect(options(made('Bronze table'))).toEqual(['load: Append', 'history: Append-only log', 'audit: _ingested_at', 'audit: _source_file'])
+    expect(options(made('Silver table'))).toEqual(['load: Merge / upsert', 'quality: Not null', 'quality: Unique key', 'audit: _updated_at'])
+    expect(suggestionsFor(made('Gold table'), [], [])?.what).toBe('a gold table')
+    expect(options(made('File drop'))).toEqual(['schedule: File arrival'])
+    expect(options(made('Kafka topic'))).toEqual(['delivery: At least once', 'delivery: Ordered by key'])
+    expect(options(made('Zone'))).toEqual([])
+    expect(options(made('Storage'))).toEqual([])
+    // A table keeps its layer when it is given a name of its own.
+    const named = made('Bronze table')
+    expect(options({ ...named, data: { ...named.data, label: 'orders_raw' } })).toHaveLength(4)
+  })
+
+  it('only offers options that the decisions have', () => {
+    for (const { items } of CATALOG) {
+      for (const i of items) {
+        for (const s of suggestionsFor(createNode(i, { x: 0, y: 0 }), [], [])?.items ?? []) expect(ASPECTS.find((a) => a.id === s.aspect)!.options).toContain(s.option)
+      }
+    }
+  })
+
+  it('looks at the arrows too', () => {
+    const [files, step] = [made('File drop', 'files'), made('Transform', 'step')]
+    const arrow = link('files', 'step')
+    expect(options(arrow, [files, step], [arrow])).toEqual(['schedule: File arrival'])
+    expect(options(stream(arrow), [files, step], [arrow])).toEqual(['schedule: Continuous', 'delivery: At least once'])
+    expect(suggestionsFor(step, [files, step], [arrow])?.what).toBe('a batch step')
+    expect(suggestionsFor(step, [files, step], [stream(arrow)])?.what).toBe('a streaming step')
+  })
+
+  it('leaves out what is written already, and what was decided otherwise', () => {
+    const table = made('Bronze table')
+    const withAspects = (aspects: BoardNode['data']['aspects']) => ({ ...table, data: { ...table.data, aspects } })
+    expect(options(withAspects({ load: { picks: ['Append'], note: '' } }))).toEqual(['history: Append-only log', 'audit: _ingested_at', 'audit: _source_file'])
+    expect(options(withAspects({ audit: { picks: ['_ingested_at'], note: '' } }))).toContain('audit: _source_file')
+    expect(options(withAspects({ load: { picks: ['Full refresh'], note: '' } }))).not.toContain('load: Append')
+    expect(options(withAspects({ load: { picks: [], note: 'truncate and load' } }))).not.toContain('load: Append')
+  })
+
+  it('writes several down in one step', () => {
+    const table = made('Bronze table', 'b')
+    s().addNode(table)
+    s().addPicks('b', suggestionsFor(table, [], [])!.items)
+    const written = () => s().nodes.find((n) => n.id === 'b')!.data.aspects
+    expect(written()).toEqual({
+      load: { picks: ['Append'], note: '' },
+      history: { picks: ['Append-only log'], note: '' },
+      audit: { picks: ['_ingested_at', '_source_file'], note: '' },
+    })
+    expect(suggestionsFor(s().nodes[0]!, s().nodes, [])).toBeNull()
+    s().undo()
+    expect(written()).toEqual({})
+    flushSave()
+  })
+})
+
+describe('decisions copied from one piece to others', () => {
+  // They stay copied from one board to the next, as with what goes on the clipboard.
+  beforeEach(() => useBoard.setState({ copiedAspects: null }))
+
+  it('are written on every piece they are pasted on, over the same decisions only', () => {
+    s().addNode(at('storage', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0))
+    s().addNode(at('storage', 'c', 600, 0))
+    s().connect({ source: 'a', target: 'b', sourceHandle: null, targetHandle: null })
+    const arrow = s().edges[0]!.id
+    s().setAspect('a', 'retention', { picks: ['90 days'], note: '' })
+    s().setAspect('a', 'load', { picks: ['Append'], note: 'nightly' })
+    s().setAspect('b', 'load', { picks: ['Full refresh'], note: '' })
+    s().setAspect('b', 'access', { picks: ['Table grants'], note: '' })
+    const of = (id: string) => [...s().nodes, ...s().edges].find((x) => x.id === id)!.data!.aspects
+
+    expect(s().copiedAspects).toBeNull()
+    s().pasteAspects(['b'])
+    expect(of('b').retention).toBeUndefined()
+
+    s().copyAspects('a')
+    s().pasteAspects(['b', 'c', arrow])
+    expect(of('b')).toEqual({ load: { picks: ['Append'], note: 'nightly' }, access: { picks: ['Table grants'], note: '' }, retention: { picks: ['90 days'], note: '' } })
+    expect(of('c')).toEqual(of('a'))
+    expect(of(arrow)).toEqual(of('a'))
+    // One step back takes it off all of them.
+    s().undo()
+    expect(of('c')).toEqual({})
+    expect(of('b').load).toEqual({ picks: ['Full refresh'], note: '' })
+
+    // What was pasted is a copy of its own.
+    s().pasteAspects(['c'])
+    s().setAspect('c', 'load', { picks: ['Merge / upsert'], note: '' })
+    expect(of('a').load).toEqual({ picks: ['Append'], note: 'nightly' })
+    expect(s().copiedAspects!.load).toEqual({ picks: ['Append'], note: 'nightly' })
+    flushSave()
+  })
+
+  it('copies nothing from a piece without decisions, and does nothing when all is there already', () => {
+    s().addNode(at('storage', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 300, 0))
+    s().copyAspects('b')
+    expect(s().copiedAspects).toBeNull()
+    s().setAspect('a', 'load', { picks: ['Append'], note: '' })
+    s().copyAspects('a')
+    const steps = s().past.length
+    s().pasteAspects(['a'])
+    expect(s().past.length).toBe(steps)
+    flushSave()
+  })
+})
+
+describe('the table of the next layer', () => {
+  const naming = usualNaming()
+  const item = (label: string) => CATALOG.flatMap((g) => g.items).find((i) => i.label === label)!
+  const table = (label: string, name: string, id = name) => {
+    const made = createNode(item(label), { x: 100, y: 100 })
+    return { ...made, id, data: { ...made.data, label: name } }
+  }
+
+  it('is named after the one before it', () => {
+    expect(nameIn('orders_raw', 'bronze', 'silver', naming)).toBe('orders_curated')
+    expect(nameIn('orders_curated', 'silver', 'gold', naming)).toBe('orders_serve')
+    expect(nameIn('ORDERS_RAW', 'bronze', 'silver', naming)).toBe('ORDERS_curated')
+    expect(nameIn('bronze.orders', 'bronze', 'silver', naming)).toBe('silver.orders')
+    expect(nameIn('Bronze table', 'bronze', 'silver', naming)).toBe('Silver table')
+    expect(nameIn('SILVER_ORDERS', 'silver', 'gold', naming)).toBe('GOLD_ORDERS')
+    // A name that says nothing about its layer gets the ending.
+    expect(nameIn('orders', 'bronze', 'silver', naming)).toBe('orders_curated')
+    expect(nameIn('', 'bronze', 'silver', naming)).toBe('')
+    expect(nameIn('orders_brz', 'bronze', 'silver', { bronze: '_brz', silver: '_slv', gold: '' })).toBe('orders_slv')
+    expect(nameIn('orders_slv', 'silver', 'gold', { bronze: '_brz', silver: '_slv', gold: '' })).toBe('orders')
+  })
+
+  it('goes by what the table says, or else by how its name ends', () => {
+    expect(layerIn(table('Bronze table', 'orders').data, naming)).toBe('bronze')
+    expect(layerIn(table('Storage', 'orders_raw').data, naming)).toBe('bronze')
+    expect(layerIn(table('Storage', 'orders_curated').data, naming)).toBe('silver')
+    expect(layerIn(table('Storage', 'orders').data, naming)).toBeNull()
+    expect(layerIn({ ...table('Storage', 'orders_raw').data, kind: 'transform' }, naming)).toBeNull()
+    expect(layerIn(table('Storage', 'orders_raw').data, { ...naming, bronze: '' })).toBeNull()
+  })
+
+  it('is added at its right, connected, with its columns and its shape', () => {
+    const bronze = { ...table('Bronze table', 'orders_raw', 'b'), type: 'tile' as const }
+    s().addNode({ ...bronze, data: { ...bronze.data, columns: 'order_id bigint pk' } })
+    expect(s().addNextLayer('b')).toBe(true)
+    const silver = s().nodes[1]!
+    expect(silver.data).toMatchObject({ kind: 'storage', label: 'orders_curated', sub: 'Silver · cleaned', columns: 'order_id bigint pk' })
+    expect(silver.type).toBe('tile')
+    expect(silver.position.x).toBeGreaterThan(bronze.position.x + 120)
+    expect(silver.position.y).toBe(bronze.position.y)
+    expect(s().edges).toHaveLength(1)
+    expect(s().edges[0]).toMatchObject({ source: 'b', target: silver.id })
+    // Selected and with its name open, to write another over it.
+    expect(silver.selected).toBe(true)
+    expect(s().editing).toBe(silver.id)
+
+    expect(s().addNextLayer(silver.id)).toBe(true)
+    const gold = s().nodes[2]!
+    expect(gold.data).toMatchObject({ label: 'orders_serve', sub: 'Gold · business' })
+    expect(s().addNextLayer(gold.id)).toBe(false)
+    expect(s().nodes).toHaveLength(3)
+
+    // A second one from the same table does not land on the first.
+    s().addNextLayer('b')
+    const again = s().nodes[3]!
+    expect(again.position.y).toBeGreaterThan(silver.position.y)
+    s().undo()
+    expect(s().nodes).toHaveLength(3)
+    expect(s().edges).toHaveLength(2)
+    flushSave()
+  })
+
+  it('is not offered for what is not a table of a layer', () => {
+    s().addNode(table('Storage', 'orders', 'plain'))
+    s().addNode(at('transform', 'step', 400, 0))
+    expect(s().addNextLayer('plain')).toBe(false)
+    expect(s().addNextLayer('step')).toBe(false)
+    expect(s().addNextLayer('nothing')).toBe(false)
+    expect(nextTable(s().nodes[0]!, s().nodes, naming)).toBeNull()
+    flushSave()
+  })
+
+  it('keeps the endings with the board', () => {
+    s().setNaming({ silver: '_clean' })
+    s().addNode(table('Storage', 'orders_raw', 'b'))
+    s().addNextLayer('b')
+    expect(s().nodes[1]!.data.label).toBe('orders_clean')
+    const file = JSON.parse(JSON.stringify(toBoard(s())))
+    expect(file.naming).toEqual({ bronze: '_raw', silver: '_clean', gold: '_serve' })
+    expect(parseBoard(file).naming).toEqual(file.naming)
+    // A file from before there were endings gets the usual ones, and what is not an ending is not kept.
+    expect(parseBoard({ ...file, naming: undefined }).naming).toEqual(naming)
+    expect(parseBoard({ ...file, naming: { bronze: 7, silver: ' _s v\n', gold: '' } }).naming).toEqual({ bronze: '_raw', silver: '_sv', gold: '' })
+    flushSave()
+  })
+})
+
+describe('a component let go of on an arrow', () => {
+  const draw = () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 600, 0))
+    s().connect({ source: 'a', target: 'b', sourceHandle: 'right', targetHandle: 'left' })
+    const id = s().edges[0]!.id
+    s().patchEdge(id, { label: 'orders', mode: 'stream', line: 'curved' })
+    s().setAspect(id, 'delivery', { picks: ['At least once'], note: '' })
+    return id
+  }
+
+  it('goes in the middle of it, and the arrow goes through it', () => {
+    const id = draw()
+    expect(s().splitEdge(id, at('transform', 't', 250, 90))).toBe(true)
+    const [first, second] = s().edges
+    expect(s().edges).toHaveLength(2)
+    // The half that comes from where it came keeps what it said.
+    expect(first).toMatchObject({ id, source: 'a', target: 't', sourceHandle: 'right', targetHandle: 'left' })
+    expect(first!.data).toMatchObject({ label: 'orders', mode: 'stream', line: 'curved', aspects: { delivery: { picks: ['At least once'], note: '' } } })
+    expect(second).toMatchObject({ source: 't', target: 'b', sourceHandle: 'right', targetHandle: 'left' })
+    expect(second!.data).toEqual({ label: '', mode: 'stream', line: 'curved', aspects: {} })
+    // In the row of the two it stands between, with its name open.
+    const t = s().nodes.find((n) => n.id === 't')!
+    expect(t.position).toEqual({ x: 250, y: 0 })
+    expect(t.selected).toBe(true)
+    expect(s().editing).toBe('t')
+    s().undo()
+    expect(s().nodes.map((n) => n.id)).toEqual(['a', 'b'])
+    expect(s().edges).toHaveLength(1)
+    expect(s().edges[0]).toMatchObject({ id, source: 'a', target: 'b', targetHandle: 'left' })
+    flushSave()
+  })
+
+  it('stays where it was let go of when the two are not in a row, and follows an upright arrow', () => {
+    s().addNode(at('source', 'a', 0, 0))
+    s().addNode(at('storage', 'b', 0, 400))
+    s().connect({ source: 'a', target: 'b', sourceHandle: 'bottom', targetHandle: 'top' })
+    s().splitEdge(s().edges[0]!.id, at('transform', 't', 30, 200))
+    expect(s().nodes.find((n) => n.id === 't')!.position).toEqual({ x: 30, y: 200 })
+    expect(s().edges[0]).toMatchObject({ source: 'a', target: 't', sourceHandle: 'bottom', targetHandle: 'top' })
+    expect(s().edges[1]).toMatchObject({ source: 't', target: 'b', sourceHandle: 'bottom', targetHandle: 'top' })
+    flushSave()
+  })
+
+  it('is not for zones or notes, nor for an arrow that is gone', () => {
+    const id = draw()
+    const steps = s().past.length
+    expect(s().splitEdge(id, at('zone', 'z', 0, 0))).toBe(false)
+    expect(s().splitEdge(id, at('note', 'n', 0, 0))).toBe(false)
+    expect(s().splitEdge('gone', at('transform', 't', 0, 0))).toBe(false)
+    expect(s().past.length).toBe(steps)
+    expect(s().edges).toHaveLength(1)
+    flushSave()
+  })
+})
+
+describe('a selection repeated for other names', () => {
+  const naming = usualNaming()
+  const named = (kind: BoardNode['data']['kind'], id: string, x: number, label: string) => {
+    const n = at(kind, id, x, 0)
+    return { ...n, data: { ...n.data, label } }
+  }
+
+  it('guesses what the selection is about', () => {
+    const nodes = [named('storage', 'a', 0, 'orders_raw'), named('transform', 't', 300, 'Clean orders'), named('storage', 'b', 600, 'orders_curated')]
+    expect(commonName(nodes, naming)).toBe('orders')
+    expect(commonName([named('storage', 'a', 0, 'bronze.customers'), named('storage', 'b', 0, 'silver.customers')], naming)).toBe('customers')
+    expect(commonName([named('storage', 'a', 0, 'Bronze table')], naming)).toBe('')
+    expect(commonName([], naming)).toBe('')
+    // A zone and a note say other things.
+    expect(commonName([named('zone', 'z', 0, 'Ingest ingest'), named('storage', 'a', 0, 'orders_raw')], naming)).toBe('orders')
+  })
+
+  it('replaces a name where it stands as a word, written the way it was', () => {
+    expect(renamed('orders_raw', 'orders', 'customers')).toBe('customers_raw')
+    expect(renamed('Clean Orders, then ORDERS and orders', 'orders', 'customers')).toBe('Clean Customers, then CUSTOMERS and customers')
+    expect(renamed('reorders order_id', 'orders', 'customers')).toBe('reorders order_id')
+    expect(renamed('bronze.orders', 'Orders', 'customers')).toBe('bronze.customers')
+    expect(renamed('a.b (c)', 'a.b', 'x')).toBe('x (c)')
+    expect(renamed('orders', '', 'customers')).toBe('orders')
+    expect(namesIn(' customers, products;customers\n stock ,, ')).toEqual(['customers', 'products', 'stock'])
+  })
+
+  it('adds a copy for each name, below, with its arrows and everything written about the new name', () => {
+    s().addNode({ ...named('storage', 'a', 0, 'orders_raw'), data: { ...named('storage', 'a', 0, 'orders_raw').data, columns: 'orders_id bigint', text: 'All the Orders' } })
+    s().addNode(named('transform', 't', 300, 'Clean orders'))
+    s().addNode(named('storage', 'b', 600, 'orders_curated'))
+    s().addNode(named('consumer', 'c', 900, 'Dashboard'))
+    s().connect({ source: 'a', target: 't', sourceHandle: null, targetHandle: null })
+    s().connect({ source: 't', target: 'b', sourceHandle: null, targetHandle: null })
+    s().connect({ source: 'b', target: 'c', sourceHandle: null, targetHandle: null })
+    s().patchEdge(s().edges[0]!.id, { label: 'new orders', mode: 'stream' })
+    s().setAspect('b', 'load', { picks: ['Merge / upsert'], note: 'by orders key' })
+    s().select(['a', 't', 'b'])
+
+    expect(s().repeatFor('orders', ['customers', 'products'])).toBe(2)
+    expect(s().nodes).toHaveLength(10)
+    // Only the arrows among what was selected.
+    expect(s().edges).toHaveLength(7)
+    const copies = s().nodes.filter((n) => n.selected)
+    expect(copies.map((n) => n.data.label)).toEqual(['customers_raw', 'Clean customers', 'customers_curated', 'products_raw', 'Clean products', 'products_curated'])
+    expect(copies[0]!.data).toMatchObject({ columns: 'customers_id bigint', text: 'All the Customers' })
+    expect(copies[2]!.data.aspects.load).toEqual({ picks: ['Merge / upsert'], note: 'by customers key' })
+    const first = s().edges.find((e) => e.source === copies[0]!.id)!
+    expect(first.target).toBe(copies[1]!.id)
+    expect(first.data).toMatchObject({ label: 'new customers', mode: 'stream' })
+    // Each one in a row of its own, under the one before.
+    const rows = [...new Set(s().nodes.map((n) => n.position.y))]
+    expect(rows).toHaveLength(3)
+    expect(copies[3]!.position.y - copies[0]!.position.y).toBe(copies[0]!.position.y)
+    expect(copies[0]!.position.x).toBe(0)
+    // The original is as it was, and one step back takes all the copies away.
+    expect(s().nodes[0]!.data.label).toBe('orders_raw')
+    s().undo()
+    expect(s().nodes).toHaveLength(4)
+    expect(s().edges).toHaveLength(3)
+    flushSave()
+  })
+
+  it('does nothing without a selection, a name or new names', () => {
+    s().addNode(named('storage', 'a', 0, 'orders_raw'))
+    const steps = s().past.length
+    expect(s().repeatFor('orders', [])).toBe(0)
+    expect(s().repeatFor(' ', ['customers'])).toBe(0)
+    s().select([])
+    expect(s().repeatFor('orders', ['customers'])).toBe(0)
+    expect(s().past.length).toBe(steps)
+    flushSave()
   })
 })

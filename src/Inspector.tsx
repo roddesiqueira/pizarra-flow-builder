@@ -1,13 +1,23 @@
-import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown } from 'lucide-react'
+import { AlignHorizontalSpaceAround, AlignVerticalJustifyCenter, AlignHorizontalJustifyCenter, ArrowLeftRight, ChevronDown, ClipboardPaste, Copy, CopyPlus, Layers, Plus } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { t, tk, tParts } from './i18n'
 import { AspectIcon, ICON_CHOICES, KindIcon, ShapeIcon } from './icons'
 import { LINES } from './Appearance'
 import {
   ASPECT_BY_ID, type AspectDef, type Aspects, ASPECTS, aspectSummary, type BoardEdge, type BoardNode, type FlowMode, TINTS,
-  CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, pickedColour, type Tint,
+  CARD_SHAPES, canReshape, canTurn, colourOf, hasAutoColour, KIND_NAMES, LAYERS, pickedColour, type Tint,
 } from './model'
+import { keys } from './keys'
+import { commonName, namesIn } from './repeat'
+import { useReveal } from './reveal'
+import { after, layerIn, layerName } from './layers'
 import { SHAPE_NAME } from './shapes'
 import { useBoard } from './store'
+import { suggestionsFor } from './suggest'
+
+const TINT_NAMES: Record<Tint, string> = {
+  grey: tk('Grey'), bronze: tk('Bronze'), silver: tk('Silver'), gold: tk('Gold'), amber: tk('Amber'), green: tk('Green'), blue: tk('Blue'), pink: tk('Pink'), violet: tk('Violet'),
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -25,19 +35,19 @@ function IconField({ node }: { node: BoardNode }) {
     <details className="icon-field">
       <summary>
         <KindIcon kind={kind} icon={icon} size={18} />
-        <span>Icon</span>
+        <span>{t('Icon')}</span>
         <ChevronDown size={14} className="chevron" aria-hidden />
       </summary>
-      <div className="icon-grid" role="group" aria-label="Icon">
-        <button type="button" title="Default" aria-label="Default" aria-pressed={!icon} onClick={() => patchNode(node.id, { icon: '' })}>
+      <div className="icon-grid" role="group" aria-label={t('Icon')}>
+        <button type="button" title={t('Default')} aria-label={t('Default')} aria-pressed={!icon} onClick={() => patchNode(node.id, { icon: '' })}>
           <KindIcon kind={kind} size={18} />
         </button>
         {ICON_CHOICES.map(([name, label]) => (
           <button
             key={name}
             type="button"
-            title={label}
-            aria-label={label}
+            title={t(label)}
+            aria-label={t(label)}
             aria-pressed={icon === name}
             onClick={() => patchNode(node.id, { icon: name })}
           >
@@ -54,12 +64,12 @@ function ShapeField({ nodes }: { nodes: BoardNode[] }) {
   const cards = nodes.filter((n) => canReshape(n.data))
   if (!cards.length) return null
   return (
-    <div className="field" role="group" aria-label="Shape">
-      <span>Shape</span>
+    <div className="field" role="group" aria-label={t('Shape')}>
+      <span>{t('Shape')}</span>
       <div className="segmented is-shapes">
         {CARD_SHAPES.map((s) => (
-          <button key={s} type="button" title={SHAPE_NAME[s]} aria-pressed={cards.every((n) => n.type === s)} onClick={() => useBoard.getState().setShape(cards.map((n) => n.id), s)}>
-            <ShapeIcon shape={s} size={14} /> <span>{SHAPE_NAME[s]}</span>
+          <button key={s} type="button" title={t(SHAPE_NAME[s])} aria-pressed={cards.every((n) => n.type === s)} onClick={() => useBoard.getState().setShape(cards.map((n) => n.id), s)}>
+            <ShapeIcon shape={s} size={14} /> <span>{t(SHAPE_NAME[s])}</span>
           </button>
         ))}
       </div>
@@ -74,30 +84,67 @@ function ColourField({ nodes }: { nodes: BoardNode[] }) {
   const all = (colour: Tint | '', of = nodes) => of.every((n) => pickedColour(n.data) === colour)
   const pick = (colour: Tint | '') => setColour(nodes.map((n) => n.id), colour)
   return (
-    <div className="field" role="group" aria-label="Colour">
-      <span>Colour</span>
+    <div className="field" role="group" aria-label={t('Colour')}>
+      <span>{t('Colour')}</span>
       <div className="tints">
         {cards.length > 0 && (
           <button
             type="button"
             className={`auto ${nodes.length === 1 ? colourOf({ ...nodes[0]!.data, colour: '' }) : ''}`}
-            title="The colour of its type"
+            title={t('The colour of its type')}
             aria-pressed={all('', cards)}
             onClick={() => pick('')}
           >
-            Auto
+            {t('Auto')}
           </button>
         )}
-        {TINTS.map((t) => (
-          <button key={t} type="button" className={`tint-${t}`} title={t} aria-label={t} aria-pressed={all(t)} onClick={() => pick(t)} />
+        {TINTS.map((tint) => (
+          <button key={tint} type="button" className={`tint-${tint}`} title={t(TINT_NAMES[tint])} aria-label={t(TINT_NAMES[tint])} aria-pressed={all(tint)} onClick={() => pick(tint)} />
         ))}
       </div>
       {colours !== 'kind' && (
         <p className="hint">
-          {colours === 'grey' ? 'The board is drawn in grey.' : 'The board shows only the layers.'}{' '}
-          <button type="button" className="link" onClick={(e) => { keepFocus(e); setLook({ colours: 'kind' }) }}>Show colours</button>
+          {colours === 'grey' ? t('The board is drawn in grey.') : t('The board shows only the layers.')}{' '}
+          <button type="button" className="link" onClick={(e) => { keepFocus(e); setLook({ colours: 'kind' }) }}>{t('Show colours')}</button>
         </p>
       )}
+    </div>
+  )
+}
+
+/** For a table of a layer: the one that comes after it, and how the tables of each layer end their names. */
+function LayerField({ node }: { node: BoardNode }) {
+  const naming = useBoard((s) => s.naming)
+  const { addNextLayer, setNaming } = useBoard.getState()
+  const reveal = useReveal()
+  const layer = layerIn(node.data, naming)
+  if (!layer) return null
+  const next = after(layer)
+  return (
+    <div className="field" role="group" aria-label={t('Layers')}>
+      <span>{t('Layers')}</span>
+      {next && (
+        <div className="chips">
+          <button type="button" title={t('Add its {layer} table (L)', { layer: layerName(next) })} onClick={() => { if (addNextLayer(node.id)) reveal() }}>
+            <Layers size={13} /> {t('Add its {layer} table', { layer: layerName(next) })}
+          </button>
+        </div>
+      )}
+      <div className="endings">
+        {LAYERS.map((l) => (
+          <label key={l}>
+            <small>{layerName(l)}</small>
+            <input
+              className="mono"
+              spellCheck={false}
+              value={naming[l]}
+              aria-label={t('How the names of {layer} tables end', { layer: layerName(l) })}
+              onChange={(e) => setNaming({ [l]: e.target.value.replace(/\s+/g, '').slice(0, 24) })}
+            />
+          </label>
+        ))}
+      </div>
+      <small className="hint">{t('How the tables of each layer end their names on this board.')}</small>
     </div>
   )
 }
@@ -117,7 +164,7 @@ function NodeFields({ node }: { node: BoardNode }) {
   return (
     <div className="fields">
       <ShapeField nodes={[node]} />
-      <Field label={kind === 'note' ? 'Text' : kind === 'zone' ? 'Title' : 'Name'}>
+      <Field label={kind === 'note' ? t('Text') : kind === 'zone' ? t('Title') : t('Name')}>
         {kind === 'note' || node.type === 'box' || hadLines.current ? (
           <textarea rows={3} value={data.label} onChange={(e) => patchNode(id, { label: e.target.value }, 'label')} />
         ) : (
@@ -125,16 +172,16 @@ function NodeFields({ node }: { node: BoardNode }) {
         )}
       </Field>
       {kind !== 'note' && (
-        <Field label={kind === 'zone' ? 'Tag' : 'Detail'}>
+        <Field label={kind === 'zone' ? t('Tag') : t('Detail')}>
           <input
             value={data.sub}
-            placeholder={kind === 'zone' ? 'Zone' : 'e.g. technology, volume, owner'}
+            placeholder={kind === 'zone' ? t('Zone') : t('e.g. technology, volume, owner')}
             onChange={(e) => patchNode(id, { sub: e.target.value }, 'sub')}
           />
         </Field>
       )}
       {kind !== 'note' && (
-        <Field label="Description">
+        <Field label={t('Description')}>
           <textarea className="grows" rows={3} value={data.text} onChange={(e) => patchNode(id, { text: e.target.value }, 'text')} />
         </Field>
       )}
@@ -144,13 +191,13 @@ function NodeFields({ node }: { node: BoardNode }) {
         <label className="check">
           <input type="checkbox" checked={zonesCarry} onChange={toggleZonesCarry} />
           <span>
-            Move what is inside together with the zone
-            <small>Applies to every zone.</small>
+            {t('Move what is inside together with the zone')}
+            <small>{t('Applies to every zone.')}</small>
           </span>
         </label>
       )}
       {(kind === 'source' || kind === 'storage' || hadColumns.current) && (
-        <Field label="Columns, one per line">
+        <Field label={t('Columns, one per line')}>
           <textarea
             className="mono"
             rows={4}
@@ -162,15 +209,16 @@ function NodeFields({ node }: { node: BoardNode }) {
         </Field>
       )}
       {data.columns && <Hidden of="columns" />}
+      <LayerField node={node} />
       <ColourField nodes={[node]} />
     </div>
   )
 }
 
 const MODES: { id: FlowMode; label: string }[] = [
-  { id: 'batch', label: 'Batch' },
-  { id: 'stream', label: 'Stream' },
-  { id: 'control', label: 'Control' },
+  { id: 'batch', label: tk('Batch') },
+  { id: 'stream', label: tk('Stream') },
+  { id: 'control', label: tk('Control') },
 ]
 
 /** The type and the line of one arrow or of several. With several that differ, nothing is marked until one is picked. */
@@ -178,25 +226,25 @@ function ArrowFields({ edges, among = false }: { edges: BoardEdge[]; among?: boo
   const { patchEdges } = useBoard.getState()
   const ids = edges.map((e) => e.id)
   // Selected along with components, it has to be said what this is about.
-  const of = among ? ` (${edges.length} arrow${edges.length === 1 ? '' : 's'})` : ''
+  const of = among ? ` (${edges.length === 1 ? t('1 arrow') : t('{n} arrows', { n: edges.length })})` : ''
   return (
     <>
-      <div className="field" role="group" aria-label="Type of flow">
-        <span>Type of flow{of}</span>
+      <div className="field" role="group" aria-label={t('Type of flow')}>
+        <span>{t('Type of flow')}{of}</span>
         <div className="segmented">
           {MODES.map((m) => (
             <button key={m.id} type="button" aria-pressed={edges.every((e) => (e.data?.mode ?? 'batch') === m.id)} onClick={() => patchEdges(ids, { mode: m.id })}>
-              {m.label}
+              {t(m.label)}
             </button>
           ))}
         </div>
       </div>
-      <div className="field" role="group" aria-label="Line">
-        <span>Line{of}</span>
+      <div className="field" role="group" aria-label={t('Line')}>
+        <span>{t('Line')}{of}</span>
         <div className="segmented">
           {LINES.map((l) => (
             <button key={l.id} type="button" aria-pressed={edges.every((e) => (e.data?.line ?? 'elbow') === l.id)} onClick={() => patchEdges(ids, { line: l.id })}>
-              {l.label}
+              {t(l.label)}
             </button>
           ))}
         </div>
@@ -212,10 +260,10 @@ function EdgeFields({ edge }: { edge: BoardEdge }) {
   const mixed = useBoard((s) => s.edges.some((e) => e.data?.line !== line))
   return (
     <div className="fields">
-      <Field label="Label">
+      <Field label={t('Label')}>
         <input
           value={edge.data?.label ?? ''}
-          placeholder="e.g. 80k events/s"
+          placeholder={t('e.g. 80k events/s')}
           onChange={(e) => patchEdge(edge.id, { label: e.target.value }, 'label')}
         />
       </Field>
@@ -223,15 +271,15 @@ function EdgeFields({ edge }: { edge: BoardEdge }) {
         type="button"
         className="turn"
         disabled={!turns}
-        title={turns ? undefined : 'There is already an arrow the other way'}
+        title={turns ? undefined : t('There is already an arrow the other way')}
         onClick={() => turnEdge(edge.id)}
       >
-        <ArrowLeftRight size={14} aria-hidden /> Reverse direction
+        <ArrowLeftRight size={14} aria-hidden /> {t('Reverse direction')}
       </button>
       <ArrowFields edges={[edge]} />
       {mixed && (
         <button type="button" className="all-lines" onClick={() => setLines(line)}>
-          {line === 'elbow' ? 'Use right angles for all arrows' : 'Make all arrows curved'}
+          {line === 'elbow' ? t('Use right angles for all arrows') : t('Make all arrows curved')}
         </button>
       )}
     </div>
@@ -251,14 +299,14 @@ function AspectRow({ def, target, aspects }: { def: AspectDef; target: string | 
           <AspectIcon id={def.id} size={16} />
         </span>
         <span className="aspect-name">
-          {def.label}
+          {t(def.label)}
           {summary && !open && <em>{summary}</em>}
         </span>
         <ChevronDown size={14} className="chevron" aria-hidden />
       </button>
       {open && (
         <div className="aspect-body">
-          <p>{def.question}</p>
+          <p>{t(def.question)}</p>
           <div className="chips">
             {[...def.options, ...custom].map((o) => {
               const on = value.picks.includes(o)
@@ -274,20 +322,66 @@ function AspectRow({ def, target, aspects }: { def: AspectDef; target: string | 
                     })
                   }
                 >
-                  {o}
+                  {t(o)}
                 </button>
               )
             })}
           </div>
           <input
             value={value.note}
-            aria-label={`${def.label}: your own words`}
-            placeholder="In your own words"
+            aria-label={t('{decision}: your own words', { decision: t(def.label) })}
+            placeholder={t('In your own words')}
             onChange={(e) => setAspect(target, def.id, { ...value, note: e.target.value }, 'note')}
           />
         </div>
       )}
     </li>
+  )
+}
+
+/** What is usual for a piece like this one, to write down with one click. */
+function Suggested({ own, nodes, edges }: { own: BoardNode | BoardEdge; nodes: BoardNode[]; edges: BoardEdge[] }) {
+  const naming = useBoard((s) => s.naming)
+  const suggested = suggestionsFor(own, nodes, edges, naming)
+  if (!suggested) return null
+  const { addPicks } = useBoard.getState()
+  return (
+    <div className="suggested" role="group" aria-label={t('Suggested')}>
+      <p>
+        <strong>{t('Suggested')}</strong> {t('Usual for {what}.', { what: t(suggested.what) })}
+        {suggested.items.length > 1 && (
+          <button type="button" className="link" onClick={(e) => { keepFocus(e); addPicks(own.id, suggested.items) }}>
+            {t('Add all')}
+          </button>
+        )}
+      </p>
+      <div className="chips">
+        {suggested.items.map((s) => (
+          <button key={`${s.aspect}:${s.option}`} type="button" onClick={(e) => { keepFocus(e); addPicks(own.id, [s]) }}>
+            <Plus size={12} aria-hidden /> {t(ASPECT_BY_ID[s.aspect].label)}: {t(s.option)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Decisions go from one piece to others without writing them again. */
+function CopyDecisions({ from, onto }: { from?: BoardNode | BoardEdge; onto: string[] }) {
+  const copied = useBoard((s) => s.copiedAspects)
+  const { copyAspects, pasteAspects } = useBoard.getState()
+  const has = !!from && Object.keys(from.data?.aspects ?? {}).length > 0
+  return (
+    <div className="copy-decisions">
+      {from && (
+        <button type="button" className="icon" disabled={!has} aria-label={t('Copy the decisions')} title={keys(t('Copy the decisions (⌥⌘C)'))} onClick={() => copyAspects(from.id)}>
+          <Copy size={14} />
+        </button>
+      )}
+      <button type="button" className="icon" disabled={!copied} aria-label={t('Paste the copied decisions')} title={keys(t('Paste the copied decisions (⌥⌘V)'))} onClick={() => pasteAspects(onto)}>
+        <ClipboardPaste size={14} />
+      </button>
+    </div>
   )
 }
 
@@ -299,9 +393,9 @@ function Hidden({ of }: { of: 'decisions' | 'columns' | 'details' }) {
   if (useBoard((s) => s.look[of])) return null
   return (
     <p className="hint">
-      Hidden on the board.{' '}
+      {t('Hidden on the board.')}{' '}
       <button type="button" className="link" onClick={(e) => { keepFocus(e); useBoard.getState().setLook({ [of]: true }) }}>
-        Show {of}
+        {of === 'decisions' ? t('Show decisions') : of === 'columns' ? t('Show columns') : t('Show details')}
       </button>
     </p>
   )
@@ -316,8 +410,8 @@ function Leftover() {
   if (!shown.length) return null
   return (
     <section className="aspects">
-      <h3>From an older version</h3>
-      <p className="hint">These decisions belong to the whole design and are not drawn. Write them on a zone to see them on the board.</p>
+      <h3>{t('From an older version')}</h3>
+      <p className="hint">{t('These decisions belong to the whole design and are not drawn. Write them on a zone to see them on the board.')}</p>
       <ul>
         {shown.map((a) => (
           <AspectRow key={a.id} def={a} target={null} aspects={aspects} />
@@ -330,19 +424,58 @@ function Leftover() {
 function LineUp({ selected }: { selected: number }) {
   const { align } = useBoard.getState()
   return (
-    <div className="field" role="group" aria-label="Line up">
-      <span>Line up</span>
+    <div className="field" role="group" aria-label={t('Line up')}>
+      <span>{t('Line up')}</span>
       <div className="chips">
         <button type="button" onClick={() => align('row')}>
-          <AlignVerticalJustifyCenter size={13} /> Row
+          <AlignVerticalJustifyCenter size={13} /> {t('Row')}
         </button>
         <button type="button" onClick={() => align('column')}>
-          <AlignHorizontalJustifyCenter size={13} /> Column
+          <AlignHorizontalJustifyCenter size={13} /> {t('Column')}
         </button>
         <button type="button" disabled={selected < 3} onClick={() => align('spread')}>
-          <AlignHorizontalSpaceAround size={13} /> Even gaps
+          <AlignHorizontalSpaceAround size={13} /> {t('Even gaps')}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** The same pipeline for another table: the selection again, about another name. */
+function RepeatField({ nodes }: { nodes: BoardNode[] }) {
+  const naming = useBoard((s) => s.naming)
+  const [from, setFrom] = useState(() => commonName(nodes, naming))
+  const [to, setTo] = useState('')
+  const reveal = useReveal()
+  const names = namesIn(to).filter((n) => n.toLowerCase() !== from.trim().toLowerCase())
+  const ready = !!from.trim() && names.length > 0
+  const repeat = () => {
+    if (ready && useBoard.getState().repeatFor(from, names)) reveal()
+  }
+  return (
+    <div className="field repeat" role="group" aria-label={t('Repeat for other names')}>
+      <span>{t('Repeat for other names')}</span>
+      <div className="repeat-names">
+        <input className="mono" spellCheck={false} value={from} aria-label={t('The name to replace')} placeholder="orders" onChange={(e) => setFrom(e.target.value)} />
+        <span aria-hidden>→</span>
+        <input
+          className="mono"
+          spellCheck={false}
+          value={to}
+          aria-label={t('The new names, separated by commas')}
+          placeholder="customers, products"
+          onChange={(e) => setTo(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') repeat()
+          }}
+        />
+      </div>
+      <div className="chips">
+        <button type="button" disabled={!ready} onClick={repeat}>
+          <CopyPlus size={13} /> {names.length > 1 ? t('Add {n} copies', { n: names.length }) : t('Add a copy')}
+        </button>
+      </div>
+      <small className="hint">{t('A copy of the selection for each name, below it, with the name replaced in names, descriptions, columns and labels.')}</small>
     </div>
   )
 }
@@ -357,29 +490,30 @@ export function Inspector() {
   const edge = picked.length === 0 && pickedEdges.length === 1 ? pickedEdges[0]! : null
   const count = picked.length + pickedEdges.length
   const asked = useBoard((s) => s.asked)
+  const copied = useBoard((s) => !!s.copiedAspects)
   const { setAsked } = useBoard.getState()
   useEffect(() => {
     if (count) setAsked(null)
   }, [count, setAsked])
 
   const own = node && node.data.kind !== 'note' ? node : edge
-  const nameOf = (id: string) => nodes.find((n) => n.id === id)?.data.label || 'Unnamed'
+  const nameOf = (id: string) => nodes.find((n) => n.id === id)?.data.label || t('Unnamed')
 
-  let kicker = 'Nothing selected'
-  let title = 'Settings'
+  let kicker = t('Nothing selected')
+  let title = t('Settings')
   if (node) {
-    kicker = node.data.kind
-    title = node.data.label.split('\n')[0] || 'Unnamed'
+    kicker = t(KIND_NAMES[node.data.kind])
+    title = node.data.label.split('\n')[0] || t('Unnamed')
   } else if (edge) {
-    kicker = 'Connection'
+    kicker = t('Connection')
     title = `${nameOf(edge.source)} → ${nameOf(edge.target)}`
   } else if (count > 1) {
-    kicker = 'Selection'
-    title = picked.length ? `${count} items` : `${count} arrows`
+    kicker = t('Selection')
+    title = picked.length ? t('{n} items', { n: count }) : t('{n} arrows', { n: count })
   }
 
   return (
-    <aside className="inspector" aria-label="Details" tabIndex={-1}>
+    <aside className="inspector" aria-label={t('Details')} tabIndex={-1}>
       <header>
         <span>{kicker}</span>
         <h2>{title}</h2>
@@ -391,6 +525,7 @@ export function Inspector() {
             <ShapeField nodes={picked} />
             <ColourField nodes={picked} />
             {picked.length > 1 && <LineUp selected={picked.length} />}
+            {picked.length > 1 && <RepeatField key={picked.map((n) => n.id).join(' ')} nodes={picked} />}
             {pickedEdges.length > 0 && <ArrowFields edges={pickedEdges} among />}
           </div>
         )}
@@ -402,20 +537,35 @@ export function Inspector() {
         {edge && <EdgeFields key={edge.id} edge={edge} />}
         {own && (
           <section className="aspects">
-            <h3>Decisions</h3>
+            <h3>
+              {t('Decisions')}
+              <CopyDecisions from={own} onto={[own.id]} />
+            </h3>
             <p className="hint">
-              {own === edge ? 'For this arrow.' : own.type === 'zone' ? 'For everything inside this zone.' : 'For this component.'}
+              {own === edge ? t('For this arrow.') : own.type === 'zone' ? t('For everything inside this zone.') : t('For this component.')}
             </p>
             <Hidden of="decisions" />
+            <Suggested own={own} nodes={nodes} edges={edges} />
             <ul>
               {ASPECTS.map((a) => <AspectRow key={a.id} def={a} target={own.id} aspects={own.data?.aspects ?? {}} />)}
             </ul>
           </section>
         )}
+        {count > 1 && copied && (
+          <section className="aspects">
+            <h3>
+              {t('Decisions')}
+              <CopyDecisions onto={[...picked, ...pickedEdges].map((x) => x.id)} />
+            </h3>
+            <p className="hint">{t('The copied decisions can be pasted on everything selected.')}</p>
+          </section>
+        )}
         {count === 0 && (
           <>
             <p className="hint pick">
-              Select a component, an arrow or a zone to {asked ? <>write down <strong>{ASPECT_BY_ID[asked].label}</strong></> : 'see its own settings and decisions'}.
+              {asked
+                ? tParts('Select a component, an arrow or a zone to write down {decision}.', { decision: <strong key="decision">{t(ASPECT_BY_ID[asked].label)}</strong> })
+                : t('Select a component, an arrow or a zone to see its own settings and decisions.')}
             </p>
             <Leftover key={boardId} />
           </>

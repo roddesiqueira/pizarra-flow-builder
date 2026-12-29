@@ -1,7 +1,8 @@
 import { ChevronDown, Plus } from 'lucide-react'
 import { type DragEvent, useEffect, useRef, useState } from 'react'
+import { t } from './i18n'
 import { KindIcon } from './icons'
-import { type CatalogItem, colourOf, PIPELINE } from './model'
+import { type CatalogItem, colourOf, offered, PIPELINE } from './model'
 import { startDrag } from './Palette'
 
 /** The six basic components, at hand on the board itself. It stays open while you add several. */
@@ -34,12 +35,12 @@ export function PipelineMenu({ onAdd }: { onAdd: (item: CatalogItem) => void }) 
   return (
     <div ref={root} className={`pipeline-menu ${open ? 'is-open' : ''}`} onDragOver={notHere} onDrop={notHere}>
       <button ref={button} type="button" className="ghost" aria-expanded={open} aria-controls="pipeline-items" onClick={() => setOpen(!open)}>
-        <Plus size={15} aria-hidden /> Pipeline <ChevronDown size={14} aria-hidden />
+        <Plus size={15} aria-hidden /> {t('Pipeline')} <ChevronDown size={14} aria-hidden />
       </button>
       <ul id="pipeline-items" hidden={!open}>
-        {PIPELINE.map((item, i) => (
+        {PIPELINE.map(offered).map((item, i) => (
           <li key={item.kind}>
-            <button type="button" draggable title={`Add ${item.label}`} onDragStart={(e) => startDrag(e, item)} onClick={() => onAdd(item)}>
+            <button type="button" draggable title={t('Add {name}', { name: item.label })} onDragStart={(e) => startDrag(e, item)} onClick={() => onAdd(item)}>
               <span className={`mini ${colourOf(item)}`}>
                 <KindIcon kind={item.kind} size={15} />
               </span>

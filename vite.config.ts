@@ -2,7 +2,14 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
+  // Relative, so the built app works from any folder, such as the one GitHub Pages gives a repository.
+  base: './',
   plugins: [react()],
-  // Node ships its own localStorage, which would hide the one jsdom provides.
-  test: { environment: 'jsdom', execArgv: ['--no-experimental-webstorage'] },
+  test: {
+    environment: 'jsdom',
+    // Node ships its own localStorage, which would hide the one jsdom provides.
+    execArgv: ['--no-experimental-webstorage'],
+    // The ones in e2e/ need a browser: Playwright runs those.
+    include: ['src/**/*.test.ts'],
+  },
 })

@@ -71,6 +71,8 @@ svg.lucide { stroke-width: 1.6; }
 .ghost:hover:not(:disabled) { border-color: var(--blue); color: var(--blue-dark); background: var(--blue-soft); }
 .round { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
 .round:hover { background: var(--line); }
+.lang { height: 28px; padding: 0 4px; background: #fff; border: 1px solid var(--line-2); border-radius: 4px; font-weight: 500; }
+.lang:hover { border-color: var(--blue); }
 main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* ---------- toolbar ---------- */
@@ -86,6 +88,8 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 }
 @container toolbar (max-width: 465px) {
   .toolbar .icon { width: 24px; }
+  /* The practice panel, below, has the same clock. */
+  .toolbar .primary { display: none; }
 }
 .tool-end { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
 .icon { width: 28px; height: 28px; border-radius: 4px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
@@ -280,6 +284,7 @@ textarea.node-text { border-top: 0; padding: 6px 10px 7px; outline-offset: -1.5p
 .react-flow__edge-path.flow-control { stroke-dasharray: 2 4; }
 .react-flow__edge:hover .react-flow__edge-path.flow { stroke-width: 2.2; }
 .react-flow__edge-path.flow.is-selected { stroke: var(--blue); stroke-width: 2.2; }
+.react-flow__edge.is-drop .react-flow__edge-path.flow { stroke: var(--blue); stroke-width: 4; stroke-dasharray: none; }
 @keyframes flow { to { stroke-dashoffset: -10; } }
 @media (prefers-reduced-motion: reduce) { .react-flow__edge-path.flow-stream { animation: none; } }
 .edge-label { position: absolute; pointer-events: all; background: #fff; border: 1px solid var(--line-2); border-radius: 3px; font-size: 10.5px; width: max-content; max-width: 180px; text-align: center; overflow-wrap: anywhere; }
@@ -371,7 +376,20 @@ textarea.node-text { border-top: 0; padding: 6px 10px 7px; outline-offset: -1.5p
 .all-lines { margin-top: -6px; color: var(--blue); text-align: left; }
 .all-lines:hover { text-decoration: underline; }
 .aspects { padding: 14px 0; }
-.aspects h3 { font-size: 13px; font-weight: 600; padding: 0 14px; }
+.aspects h3 { font-size: 13px; font-weight: 600; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.endings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.endings label { display: grid; gap: 2px; min-width: 0; }
+.endings small { font-size: 11px; color: var(--ink-2); }
+.field > small.hint { font-size: 11px; color: var(--ink-2); line-height: 1.35; }
+.repeat-names { display: grid; grid-template-columns: minmax(0, 2fr) auto minmax(0, 3fr); gap: 6px; align-items: center; }
+.repeat-names > span { color: var(--ink-2); }
+.copy-decisions { display: flex; gap: 2px; margin-right: -6px; }
+.copy-decisions .icon:disabled { opacity: .35; }
+.suggested { margin: 0 14px 12px; padding: 9px 10px 10px; border: 1px dashed #a9d3f3; border-radius: 6px; background: var(--blue-soft); display: grid; gap: 8px; }
+.suggested p { font-size: 12px; line-height: 1.4; color: var(--ink-2); }
+.suggested strong { color: var(--ink); font-weight: 600; }
+.suggested .link { margin-left: 6px; }
+.suggested .chips button { text-align: left; }
 .aspects > .hint { padding: 3px 14px 10px; }
 .aspect { border-top: 1px solid var(--line); }
 .aspects li:last-child { border-bottom: 1px solid var(--line); }
@@ -511,6 +529,10 @@ input.stage-name { width: 120px; }
 .rescue h1 { font-size: 17px; }
 .rescue div { display: flex; gap: 8px; }
 
+.backup { flex: none; padding: 8px 12px; border-top: 1px solid var(--line); }
+.backup button { width: 100%; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 4px; font-weight: 500; }
+.backup button:hover:enabled { border-color: var(--blue); color: var(--blue); }
+.backup button:disabled { color: var(--ink-3, var(--ink-2)); opacity: .55; }
 .examples { flex: none; padding: 10px 0 8px; border-top: 1px solid var(--line); display: grid; }
 .examples h3 { font-size: 11.5px; font-weight: 400; color: var(--ink-2); padding: 0 12px 4px; }
 .example { padding: 7px 12px; text-align: left; color: var(--blue); font-weight: 500; }
@@ -524,3 +546,38 @@ input.stage-name { width: 120px; }
 .check { display: flex; gap: 9px; align-items: flex-start; line-height: 1.4; cursor: pointer; }
 .check input { margin: 2px 0 0; accent-color: var(--blue); width: 15px; height: 15px; flex: none; }
 .check small { display: block; color: var(--ink-2); font-size: 11.5px; }
+
+/* ---------- small screens ---------- */
+/* A phone or a small tablet: the board takes the whole width and the side panels open over it. The same width as in App.tsx. */
+@media (max-width: 900px) {
+  .app { grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: 'top' 'main'; }
+  /* Between the toolbar, which has the buttons that close them, and the tabs of the practice panel. */
+  .palette, .inspector { grid-area: main; z-index: 9; margin-block: 40px; width: min(320px, 100vw - 48px); box-shadow: 0 6px 28px #1f272d4d; }
+  .palette { justify-self: start; }
+  .inspector { justify-self: end; }
+  .splitter-left, .splitter-right { display: none; }
+  .practice.is-open { height: clamp(120px, var(--bottom, min(270px, 45dvh)), 100dvh - 180px); }
+}
+@media (max-width: 700px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar .ghost { padding: 0 7px; }
+  .topbar .ghost span, .topbar .slash { display: none; }
+  .board-name { flex: 1; min-width: 0; }
+  .topbar .spacer { display: none; }
+  /* Only its icon: it turns red when the board could not be saved. */
+  .save { font-size: 0; gap: 0; }
+  .help div { grid-template-columns: 104px 1fr; gap: 8px; }
+  .toolbar { padding: 0 4px; }
+  .stages { max-width: calc(100% - 132px); }
+}
+@media (max-width: 480px) {
+  .topbar strong { display: none; }
+  .empty h1 { font-size: 17px; }
+}
+.with-touch { display: none; }
+/* A finger cannot point at a component without pressing it: its connectors show once it is selected. */
+@media (hover: none) {
+  .react-flow__node.selected .react-flow__handle { opacity: 1; }
+  .with-pointer { display: none; }
+  .with-touch { display: block; }
+}

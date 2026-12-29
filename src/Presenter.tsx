@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight, Maximize, Minimize, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { t } from './i18n'
 
 type Props = {
   /** What is being shown: the name of a zone, or the whole design. */
@@ -19,15 +20,15 @@ export function Presenter({ title, step, steps, clock, onStep, onExit }: Props) 
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
   return (
-    <div className="presenter" role="toolbar" aria-label="Presentation">
-      <button type="button" className="icon" aria-label="Previous" title="Previous (←)" disabled={step === 0} onClick={() => onStep(-1)}>
+    <div className="presenter" role="toolbar" aria-label={t('Presentation')}>
+      <button type="button" className="icon" aria-label={t('Previous')} title={t('Previous (←)')} disabled={step === 0} onClick={() => onStep(-1)}>
         <ChevronLeft size={18} />
       </button>
       <div className="presenter-title" aria-live="polite">
         <strong>{title}</strong>
-        <span>{steps > 1 ? `${step + 1} of ${steps}` : 'Add zones to go through the design part by part'}</span>
+        <span>{steps > 1 ? t('{n} of {all}', { n: step + 1, all: steps }) : t('Add zones to go through the design part by part')}</span>
       </div>
-      <button type="button" className="icon" aria-label="Next" title="Next (→)" disabled={step === steps - 1} onClick={() => onStep(1)}>
+      <button type="button" className="icon" aria-label={t('Next')} title={t('Next (→)')} disabled={step === steps - 1} onClick={() => onStep(1)}>
         <ChevronRight size={18} />
       </button>
       {clock && <output>{clock}</output>}
@@ -35,13 +36,13 @@ export function Presenter({ title, step, steps, clock, onStep, onExit }: Props) 
       <button
         type="button"
         className="icon"
-        aria-label={full ? 'Leave full screen' : 'Full screen'}
-        title={full ? 'Leave full screen' : 'Full screen'}
+        aria-label={full ? t('Leave full screen') : t('Full screen')}
+        title={full ? t('Leave full screen') : t('Full screen')}
         onClick={() => void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}
       >
         {full ? <Minimize size={16} /> : <Maximize size={16} />}
       </button>
-      <button type="button" className="icon" aria-label="Stop presenting" title="Stop presenting (Esc)" onClick={onExit}>
+      <button type="button" className="icon" aria-label={t('Stop presenting')} title={t('Stop presenting (Esc)')} onClick={onExit}>
         <X size={17} />
       </button>
     </div>

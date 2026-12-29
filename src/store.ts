@@ -1,7 +1,10 @@
 import { type Connection, NodeChangeset, type OnEdgesChange, type OnNodesChange } from '@xyflow/react'
 import { create } from 'zustand'
 import { type Guide, lineUp } from './guides'
+import { t } from './i18n'
 import { type Align, align, arrange, portY, replaced, reshape, type Spacing } from './layout'
+import { nextTable } from './layers'
+import { renamedEdge, renamedNode } from './repeat'
 import { differs } from './replace'
 import {
   type CatalogItem,
@@ -12,6 +15,8 @@ import {
   type BoardEdge,
   type BoardNode,
   canTurn,
+  arrives,
+  cleanAspects,
   contentOf,
   canReshape,
   type CardShape,
@@ -21,7 +26,9 @@ import {
   endsOf,
   facing,
   hasAspect,
+  leaves,
   type Look,
+  type Naming,
   hasAutoColour,
   newEdge,
   type NodeData,
@@ -36,6 +43,8 @@ import {
 } from './model'
 
 const PREFIX = 'pizarra:board:'
+const BACKUP = 'backup'
+export type Backup = { pizarra: typeof BACKUP; version: 1; exportedAt: number; boards: Board[] }
 const CURRENT = 'pizarra:current'
 const ZONES_CARRY = 'pizarra:zones-carry'
 const HISTORY_LIMIT = 100
@@ -53,6 +62,8 @@ type State = {
   stages: Stage[]
   look: Look
   practice: Practice
+  /** How the tables of each layer end their names. */
+  naming: Naming
   boards: BoardMeta[]
   past: Snapshot[]
   future: Snapshot[]
@@ -81,6 +92,8 @@ type State = {
 
   addNode: (node: BoardNode, connect?: { from: string; as: 'source' | 'target'; side?: string | null }) => void
   connect: (c: Connection) => void
+  /** Puts a new component in the middle of an arrow: what went from A to B now goes from A to it, and from it to B. */
+  splitEdge: (edgeId: string, node: BoardNode) => boolean
   reconnect: (edgeId: string, c: Connection) => void
   patchNode: (id: string, patch: Partial<NodeData>, tag?: string) => void
   /** The same component drawn another way: nothing written in it is lost. */
@@ -97,12 +110,29 @@ type State = {
   setLines: (line: EdgeLine) => void
   /** `target` is a node or an arrow; null is the whole design. */
   setAspect: (target: string | null, id: AspectId, value: AspectValue, tag?: string) => void
+  /** Writes several options down in one undo step, next to what is already there. */
+  addPicks: (target: string, picks: { aspect: AspectId; option: string }[]) => void
+  /** The decisions that were copied from a component, an arrow or a zone, to be written on others. */
+  copiedAspects: Aspects | null
+  copyAspects: (id: string) => void
+  /** On every one of these. A decision they already had gives way to the copied one; the rest stay. */
+  pasteAspects: (ids: string[]) => void
   removeSelected: () => void
   select: (ids: string[]) => void
   selectAll: () => void
-  copy: () => boolean
-  paste: () => void
+  /** What is selected, as the text that goes on the clipboard of the system. Null when there is nothing to copy. */
+  copy: () => string | null
+  /** With the text of the clipboard, when the browser hands it over. False when there was nothing of ours to paste. */
+  paste: (text?: string) => boolean
   duplicate: () => void
+  /**
+   * The selection once more for each name, one below the other, with the name it is about replaced by the new one
+   * in everything written on it. Says how many copies it made.
+   */
+  repeatFor: (from: string, names: string[]) => number
+  /** The table of the next layer, connected to this one: silver after bronze, gold after silver. True when it was added. */
+  addNextLayer: (id: string) => boolean
+  setNaming: (patch: Partial<Naming>) => void
   arrange: (spacing: Spacing) => void
   /** Makes a node taller without adding an undo step: it follows from the text just written. */
   growTo: (id: string, height: number) => void
@@ -126,7 +156,8 @@ type State = {
   newBoard: () => void
   openBoard: (id: string) => void
   deleteBoard: (id: string) => void
-  importBoard: (json: string) => void
+  /** Opens a board from a file, or brings back every board of a backup. Says how many it added and how many were already here. */
+  importBoard: (json: string) => { added: number; same: number }
 }
 
 /* ---------- storage ---------- */
@@ -163,7 +194,7 @@ function listBoards(): BoardMeta[] {
   return out.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
-export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 'aspects' | 'stages' | 'look' | 'practice'>): Board {
+export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 'aspects' | 'stages' | 'look' | 'practice' | 'naming'>): Board {
   // parseBoard keeps only the fields that belong in a file (no selection, no measurements).
   return parseBoard({
     id: s.boardId,
@@ -175,8 +206,21 @@ export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 
     stages: s.stages,
     look: s.look,
     practice: s.practice,
+    naming: s.naming,
   })
 }
+
+/** Every board in one file. What is open goes as it is now, even if it could not be saved. */
+export function toBackup(s: Parameters<typeof toBoard>[0]): Backup {
+  const open = toBoard(s)
+  const stored = listBoards().flatMap((m) => (m.id === open.id ? [] : (readBoard(m.id) ?? [])))
+  // A board nobody has drawn or written on is not worth bringing back.
+  const hasWork = (b: Board) => b.nodes.length > 0 || b.stages.length > 0 || !!b.practice.prompt || !!b.practice.notes
+  return { pizarra: BACKUP, version: 1, exportedAt: Date.now(), boards: [open, ...stored].filter(hasWork) }
+}
+
+/** A board as text, without what tells one copy of it from another. */
+const sameAs = (b: Board) => JSON.stringify({ ...b, id: '', updatedAt: 0 })
 
 const setCurrent = (id: string) => {
   try {
@@ -208,6 +252,7 @@ const fromBoard = (b: Board) => ({
   stages: b.stages,
   look: b.look,
   practice: b.practice,
+  naming: b.naming,
   past: [],
   future: [],
   guides: [],
@@ -228,7 +273,22 @@ const dropGesture = () => {
   if (gesture) orphaned = true
   gesture = null
 }
-let clipboard: { nodes: BoardNode[]; edges: BoardEdge[]; pastes: number } | null = null
+/** What was copied last, here or in another tab, and how many times it has been pasted: each copy steps aside from the one before. */
+let clipboard: { text: string; nodes: BoardNode[]; edges: BoardEdge[]; pastes: number } | null = null
+const CLIP = 'clip'
+
+/** The components and arrows in a text of the clipboard, or null when it is something else. */
+function readClip(text: string): { nodes: BoardNode[]; edges: BoardEdge[] } | null {
+  // Anything else that was copied is looked at too, and it can be long.
+  if (!text.startsWith(`{"pizarra":"${CLIP}"`)) return null
+  try {
+    const raw = JSON.parse(text) as { nodes?: unknown; edges?: unknown }
+    const { nodes, edges } = parseBoard({ nodes: raw.nodes, edges: raw.edges })
+    return nodes.length ? { nodes, edges } : null
+  } catch {
+    return null
+  }
+}
 
 const isSelected = (x: { selected?: boolean }) => !!x.selected
 const deselect = <T extends { selected?: boolean }>(xs: T[]) =>
@@ -339,7 +399,7 @@ export const useBoard = create<State>((set, get) => {
     const { count, size, peak } = practice.volume
     const hasWork = nodes.length > 0 || stages.length > 0 || practice.prompt || practice.notes || count || size || peak
     if (!flushSave() && hasWork && !exported)
-      throw new Error('This board could not be saved, so it stays open. Export it as JSON or delete another board first.')
+      throw new Error(t('This board could not be saved, so it stays open. Export it as JSON or delete another board first.'))
     cancelSave()
     dirty = false
     lastTag = null
@@ -456,6 +516,30 @@ export const useBoard = create<State>((set, get) => {
         }
       })
     },
+    splitEdge: (edgeId, node) => {
+      const { nodes, edges } = get()
+      const edge = edges.find((e) => e.id === edgeId)
+      if (!edge || node.type === 'zone' || node.type === 'note') return false
+      const across = (side: unknown) => (side === 'left' ? 'right' : facing(side))
+      // Between two that stand in a row it joins the row, instead of bending the arrow where it was let go of.
+      const [from, to] = [edge.source, edge.target].map((id) => nodes.find((n) => n.id === id))
+      const level = (n: BoardNode) => n.position.y + portY(n, rectOf(n).height)
+      const flat = ['left', 'right'].includes(leaves(edge.sourceHandle)) && ['left', 'right'].includes(arrives(edge.targetHandle))
+      const inRow = from && to && flat && Math.abs(level(from) - level(to)) < 24
+      const placed = inRow ? { ...node, position: { x: node.position.x, y: Math.round(level(from) - portY(node, rectOf(node).height)) } } : node
+      get().commit()
+      const first = { ...edge, target: placed.id, targetHandle: across(leaves(edge.sourceHandle)), selected: false }
+      const second: BoardEdge = {
+        ...newEdge({ source: placed.id, target: edge.target, sourceHandle: across(arrives(edge.targetHandle)), targetHandle: edge.targetHandle }, edge.data?.line),
+        data: { label: '', mode: edge.data?.mode ?? 'batch', line: edge.data?.line ?? 'elbow', aspects: {} },
+      }
+      set((s) => ({
+        nodes: [...deselect(s.nodes), { ...placed, selected: true }],
+        edges: [...deselect(s.edges).map((e) => (e.id === edgeId ? first : e)), second],
+        editing: placed.id,
+      }))
+      return true
+    },
     connect: (c) => {
       const ends = endsOf(c)
       if (ends.source === ends.target) return
@@ -550,6 +634,39 @@ export const useBoard = create<State>((set, get) => {
             },
       )
     },
+    addPicks: (target, picks) => {
+      if (!picks.length) return
+      get().commit()
+      const write = (a: Aspects): Aspects => {
+        const next = { ...a }
+        for (const { aspect, option } of picks) {
+          const had = next[aspect] ?? { picks: [], note: '' }
+          if (!had.picks.includes(option)) next[aspect] = { ...had, picks: [...had.picks, option] }
+        }
+        return next
+      }
+      set((s) => ({
+        nodes: s.nodes.map((n) => (n.id === target ? { ...n, data: { ...n.data, aspects: write(n.data.aspects) } } : n)),
+        edges: s.edges.map((e) => (e.id === target ? { ...e, data: { ...e.data!, aspects: write(e.data!.aspects) } } : e)),
+      }))
+    },
+    copiedAspects: null,
+    copyAspects: (id) => {
+      const from = [...get().nodes, ...get().edges].find((x) => x.id === id)
+      const aspects = cleanAspects(from?.data?.aspects)
+      if (Object.keys(aspects).length) set({ copiedAspects: aspects })
+    },
+    pasteAspects: (ids) => {
+      const copied = get().copiedAspects
+      const onto = new Set(ids)
+      const takes = (x: BoardNode | BoardEdge) => onto.has(x.id) && !(x.type === 'note') && JSON.stringify({ ...x.data!.aspects, ...copied }) !== JSON.stringify(x.data!.aspects)
+      if (!copied || ![...get().nodes, ...get().edges].some(takes)) return
+      get().commit()
+      set((s) => ({
+        nodes: s.nodes.map((n) => (takes(n) ? { ...n, data: { ...n.data, aspects: { ...n.data.aspects, ...structuredClone(copied) } } } : n)),
+        edges: s.edges.map((e) => (takes(e) ? { ...e, data: { ...e.data!, aspects: { ...e.data!.aspects, ...structuredClone(copied) } } } : e)),
+      }))
+    },
     removeSelected: () => {
       const { nodes, edges } = get()
       const gone = new Set(nodes.filter(isSelected).map((n) => n.id))
@@ -571,19 +688,66 @@ export const useBoard = create<State>((set, get) => {
       set((s) => ({ nodes: s.nodes.map((n) => ({ ...n, selected: true })), edges: s.edges.map((e) => ({ ...e, selected: true })) })),
     copy: () => {
       const s = selection()
-      if (!s.nodes.length) return false
-      clipboard = { ...s, pastes: 0 }
-      return true
+      if (!s.nodes.length) return null
+      // Only what belongs in a file, as when a board is saved.
+      const { nodes, edges } = parseBoard(s)
+      const text = JSON.stringify({ pizarra: CLIP, nodes, edges })
+      clipboard = { text, nodes, edges, pastes: 0 }
+      return text
     },
-    paste: () => {
-      if (!clipboard) return
+    paste: (text) => {
+      if (text !== undefined && text !== clipboard?.text) {
+        const clip = readClip(text)
+        // Something else was copied since, here or in another program: that is not for the board.
+        if (!clip) return false
+        clipboard = { text, ...clip, pastes: 0 }
+      }
+      if (!clipboard) return false
       clipboard.pastes++
       insert(cloneInto(clipboard, clipboard.pastes))
+      return true
     },
     duplicate: () => {
       const s = selection()
       if (s.nodes.length) insert(cloneInto(s, 1))
     },
+    repeatFor: (from, names) => {
+      const src = selection()
+      if (!src.nodes.length || !from.trim() || !names.length) return 0
+      const rects = src.nodes.map(rectOf)
+      const height = Math.max(...rects.map((r) => r.y + r.height)) - Math.min(...rects.map((r) => r.y))
+      const copies = names.map((name, i) => {
+        const ids = new Map(src.nodes.map((n) => [n.id, uid()]))
+        const dy = (i + 1) * (Math.round(height) + 56)
+        return {
+          nodes: src.nodes.map((n) => ({
+            ...renamedNode(structuredClone(n), from, name),
+            id: ids.get(n.id)!,
+            selected: true,
+            position: { x: n.position.x, y: n.position.y + dy },
+          })),
+          edges: src.edges.map((e) => ({
+            ...renamedEdge(structuredClone(e), from, name),
+            id: uid(),
+            selected: false,
+            source: ids.get(e.source)!,
+            target: ids.get(e.target)!,
+          })),
+        }
+      })
+      insert({ nodes: copies.flatMap((c) => c.nodes), edges: copies.flatMap((c) => c.edges) })
+      return copies.length
+    },
+    addNextLayer: (id) => {
+      const { nodes, naming } = get()
+      const from = nodes.find((n) => n.id === id)
+      const next = from && nextTable(from, nodes, naming)
+      if (!next) return false
+      // Its name is left ready to be written over: for gold it is often another.
+      get().addNode(next, { from: id, as: 'source', side: 'right' })
+      return true
+    },
+    setNaming: (patch) => set((s) => ({ naming: { ...s.naming, ...patch } })),
     arrange: (spacing) => {
       if (!get().nodes.length) return
       get().commit()
@@ -662,12 +826,12 @@ export const useBoard = create<State>((set, get) => {
       const { stages, nodes } = get()
       if (!nodes.length) return
       get().commit()
-      const all = putAway({ ...get(), stages: stages.length ? stages : [{ id: uid(), name: 'Stage 1', content: null }] })
+      const all = putAway({ ...get(), stages: stages.length ? stages : [{ id: uid(), name: t('Stage {n}', { n: 1 }), content: null }] })
       const from = stages.length ? stages.findIndex((s) => !s.content) : 0
       const taken = new Set(all.map((s) => s.name))
       let n = all.length + 1
-      while (taken.has(`Stage ${n}`)) n++
-      const added = { id: uid(), name: `Stage ${n}`, content: structuredClone(all[from]!.content) }
+      while (taken.has(t('Stage {n}', { n }))) n++
+      const added = { id: uid(), name: t('Stage {n}', { n }), content: structuredClone(all[from]!.content) }
       enter(added.id, [...all.slice(0, from + 1), added, ...all.slice(from + 1)])
     },
     openStage: (id) => {
@@ -728,11 +892,50 @@ export const useBoard = create<State>((set, get) => {
       try {
         raw = JSON.parse(json)
       } catch {
-        throw new Error('This file is not valid JSON.')
+        throw new Error(t('This file is not valid JSON.'))
       }
-      // A new id, so importing an old copy never overwrites the board it came from.
-      switchTo({ ...parseBoard(raw), id: uid() })
-      saveNow()
+      const file = raw as Partial<Backup> | null
+      if (file?.pizarra !== BACKUP || !Array.isArray(file.boards)) {
+        // A new id, so importing an old copy never overwrites the board it came from.
+        switchTo({ ...parseBoard(raw), id: uid() })
+        saveNow()
+        return { added: 1, same: 0 }
+      }
+      const boards = file.boards.flatMap((b) => {
+        try {
+          return [parseBoard(b)]
+        } catch {
+          return []
+        }
+      })
+      if (!boards.length) throw new Error(t('This backup has no boards in it.'))
+      // What is open has to be in storage to be told from the ones that come.
+      flushSave()
+      const here = new Set(listBoards().flatMap((m) => readBoard(m.id) ?? []).map(sameAs))
+      const fresh = boards.filter((b) => !here.has(sameAs(b)))
+      let added = 0
+      let latest: Board | null = null
+      for (const b of fresh) {
+        // New ids here too: a board changed since the backup stays, next to how it was then.
+        const copy = { ...b, id: uid() }
+        try {
+          localStorage.setItem(PREFIX + copy.id, JSON.stringify(copy))
+        } catch {
+          set({ boards: listBoards() })
+          throw new Error(t("Only {added} of {all} boards fit in this browser's storage. Delete some boards and import the backup again.", { added, all: fresh.length }))
+        }
+        added++
+        if (!latest || copy.updatedAt > latest.updatedAt) latest = copy
+      }
+      set({ boards: listBoards() })
+      // With nothing drawn here, the backup is what one came for.
+      const { nodes, stages } = get()
+      if (latest && !nodes.length && !stages.length) {
+        const empty = get().boardId
+        switchTo(latest)
+        get().deleteBoard(empty)
+      }
+      return { added, same: boards.length - fresh.length }
     },
   }
 })
@@ -755,7 +958,7 @@ function cancelSave() {
 
 /** Selecting or measuring a node also produces new node objects; neither is worth a save. */
 function sameContent(a: State, b: State) {
-  if (a.aspects !== b.aspects || a.look !== b.look || a.stages !== b.stages || a.practice !== b.practice || a.name !== b.name) return false
+  if (a.aspects !== b.aspects || a.look !== b.look || a.stages !== b.stages || a.practice !== b.practice || a.naming !== b.naming || a.name !== b.name) return false
   if (a.nodes !== b.nodes) {
     if (a.nodes.length !== b.nodes.length) return false
     const same = a.nodes.every((n, i) => {
@@ -789,12 +992,25 @@ function sameContent(a: State, b: State) {
   )
 }
 
+/** Asks the browser, once, not to clear the boards by itself when the disk runs short. */
+let keeping = false
+function keepStorage() {
+  if (keeping) return
+  keeping = true
+  try {
+    void navigator.storage?.persist?.().catch(() => {})
+  } catch {
+    /* an old browser: nothing changes */
+  }
+}
+
 function saveNow(): boolean {
   cancelSave()
   const board = toBoard(useBoard.getState())
   try {
     localStorage.setItem(PREFIX + board.id, JSON.stringify(board))
     dirty = false
+    if (board.nodes.length) keepStorage()
     setCurrent(board.id)
     useBoard.setState({ save: 'saved', boards: listBoards() })
   } catch {
