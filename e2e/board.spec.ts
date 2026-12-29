@@ -321,4 +321,23 @@ test('moves the board when dragging inside a zone, and the zone only from its ba
   // And by its edge it is taken again.
   await page.mouse.click(last.x + 4, last.y + last.height / 2)
   await expect(zone).toHaveClass(/selected/)
+
+  // Its corners still change its size.
+  await page.mouse.move(last.x + last.width, last.y + last.height)
+  await page.mouse.down()
+  await page.mouse.move(last.x + last.width + 80, last.y + last.height + 40, { steps: 6 })
+  await page.mouse.up()
+  const bigger = (await zone.boundingBox())!
+  expect(bigger.width).toBeGreaterThan(last.width + 40)
+  expect(bigger.height).toBeGreaterThan(last.height + 20)
+
+  // A double click on the band names it, and a click in the field goes on writing there.
+  await page.mouse.dblclick(bigger.x + bigger.width / 2, bigger.y + 12)
+  const name = zone.locator('.inline-field.zone-label')
+  await expect(name).toBeFocused()
+  await name.fill('Ingest')
+  await name.click()
+  await expect(name).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(zone).toContainText('Ingest')
 })
