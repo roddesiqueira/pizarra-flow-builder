@@ -36,6 +36,8 @@ import {
 } from './model'
 
 const PREFIX = 'pizarra:board:'
+const BACKUP = 'backup'
+export type Backup = { pizarra: typeof BACKUP; version: 1; exportedAt: number; boards: Board[] }
 const CURRENT = 'pizarra:current'
 const ZONES_CARRY = 'pizarra:zones-carry'
 const HISTORY_LIMIT = 100
@@ -128,7 +130,8 @@ type State = {
   newBoard: () => void
   openBoard: (id: string) => void
   deleteBoard: (id: string) => void
-  importBoard: (json: string) => void
+  /** Opens a board from a file, or brings back every board of a backup. Says how many it added and how many were already here. */
+  importBoard: (json: string) => { added: number; same: number }
 }
 
 /* ---------- storage ---------- */
@@ -179,6 +182,18 @@ export function toBoard(s: Pick<State, 'boardId' | 'name' | 'nodes' | 'edges' | 
     practice: s.practice,
   })
 }
+
+/** Every board in one file. What is open goes as it is now, even if it could not be saved. */
+export function toBackup(s: Parameters<typeof toBoard>[0]): Backup {
+  const open = toBoard(s)
+  const stored = listBoards().flatMap((m) => (m.id === open.id ? [] : (readBoard(m.id) ?? [])))
+  // A board nobody has drawn or written on is not worth bringing back.
+  const hasWork = (b: Board) => b.nodes.length > 0 || b.stages.length > 0 || !!b.practice.prompt || !!b.practice.notes
+  return { pizarra: BACKUP, version: 1, exportedAt: Date.now(), boards: [open, ...stored].filter(hasWork) }
+}
+
+/** A board as text, without what tells one copy of it from another. */
+const sameAs = (b: Board) => JSON.stringify({ ...b, id: '', updatedAt: 0 })
 
 const setCurrent = (id: string) => {
   try {
@@ -757,9 +772,48 @@ export const useBoard = create<State>((set, get) => {
       } catch {
         throw new Error('This file is not valid JSON.')
       }
-      // A new id, so importing an old copy never overwrites the board it came from.
-      switchTo({ ...parseBoard(raw), id: uid() })
-      saveNow()
+      const file = raw as Partial<Backup> | null
+      if (file?.pizarra !== BACKUP || !Array.isArray(file.boards)) {
+        // A new id, so importing an old copy never overwrites the board it came from.
+        switchTo({ ...parseBoard(raw), id: uid() })
+        saveNow()
+        return { added: 1, same: 0 }
+      }
+      const boards = file.boards.flatMap((b) => {
+        try {
+          return [parseBoard(b)]
+        } catch {
+          return []
+        }
+      })
+      if (!boards.length) throw new Error('This backup has no boards in it.')
+      // What is open has to be in storage to be told from the ones that come.
+      flushSave()
+      const here = new Set(listBoards().flatMap((m) => readBoard(m.id) ?? []).map(sameAs))
+      const fresh = boards.filter((b) => !here.has(sameAs(b)))
+      let added = 0
+      let latest: Board | null = null
+      for (const b of fresh) {
+        // New ids here too: a board changed since the backup stays, next to how it was then.
+        const copy = { ...b, id: uid() }
+        try {
+          localStorage.setItem(PREFIX + copy.id, JSON.stringify(copy))
+        } catch {
+          set({ boards: listBoards() })
+          throw new Error(`Only ${added} of ${fresh.length} boards fit in this browser's storage. Delete some boards and import the backup again.`)
+        }
+        added++
+        if (!latest || copy.updatedAt > latest.updatedAt) latest = copy
+      }
+      set({ boards: listBoards() })
+      // With nothing drawn here, the backup is what one came for.
+      const { nodes, stages } = get()
+      if (latest && !nodes.length && !stages.length) {
+        const empty = get().boardId
+        switchTo(latest)
+        get().deleteBoard(empty)
+      }
+      return { added, same: boards.length - fresh.length }
     },
   }
 })
@@ -816,12 +870,25 @@ function sameContent(a: State, b: State) {
   )
 }
 
+/** Asks the browser, once, not to clear the boards by itself when the disk runs short. */
+let keeping = false
+function keepStorage() {
+  if (keeping) return
+  keeping = true
+  try {
+    void navigator.storage?.persist?.().catch(() => {})
+  } catch {
+    /* an old browser: nothing changes */
+  }
+}
+
 function saveNow(): boolean {
   cancelSave()
   const board = toBoard(useBoard.getState())
   try {
     localStorage.setItem(PREFIX + board.id, JSON.stringify(board))
     dirty = false
+    if (board.nodes.length) keepStorage()
     setCurrent(board.id)
     useBoard.setState({ save: 'saved', boards: listBoards() })
   } catch {

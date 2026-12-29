@@ -1,7 +1,8 @@
-import { ChevronDown, FilePlus2, FileUp, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, Download, FilePlus2, FileUp, Search, Trash2 } from 'lucide-react'
 import { type DragEvent, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { EXAMPLES } from './examples'
+import { exportBackup } from './exporting'
 import { DatabricksMark, KindIcon } from './icons'
 import { CATALOG, type CatalogItem, colourOf, searchCatalog } from './model'
 import { useBoard } from './store'
@@ -17,7 +18,7 @@ export function startDrag(e: DragEvent, item: CatalogItem) {
   e.dataTransfer.effectAllowed = 'copy'
 }
 
-type Props = { onAdd: (item: CatalogItem) => void; onError: (message: string) => void }
+type Props = { onAdd: (item: CatalogItem) => void; onMessage: (message: string) => void }
 
 function Card({ item, onAdd }: { item: CatalogItem; onAdd: Props['onAdd'] }) {
   return (
@@ -117,7 +118,7 @@ const ago = (t: number) => {
   return new Date(t).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-function Boards({ onError }: Pick<Props, 'onError'>) {
+function Boards({ onMessage }: Pick<Props, 'onMessage'>) {
   const boards = useBoard((s) => s.boards)
   const current = useBoard((s) => s.boardId)
   const currentName = useBoard((s) => s.name)
@@ -134,9 +135,11 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
     try {
       action()
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'That did not work.')
+      onMessage(err instanceof Error ? err.message : 'That did not work.')
     }
   }
+  /** What is worth keeping in a backup: the ones that are stored, and the open one once something is drawn on it. */
+  const some = useBoard((s) => s.boards.length > 0 || s.nodes.length > 0)
   return (
     <>
       <div className="board-actions">
@@ -150,15 +153,25 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
           ref={file}
           type="file"
           accept=".json,application/json"
+          multiple
           hidden
           onChange={async (e) => {
             const input = e.currentTarget
-            const f = input.files?.[0]
-            if (!f) return
+            let added = 0
+            let same = 0
+            let backup = false
             try {
-              importBoard(await f.text())
+              for (const f of input.files ?? []) {
+                const text = await f.text()
+                const done = importBoard(text)
+                backup ||= done.added + done.same > 1 || done.same > 0
+                added += done.added
+                same += done.same
+              }
+              // One board just opens; of a backup it has to be said what came of it.
+              if (backup) onMessage(`${added} board${added === 1 ? '' : 's'} brought back.${same ? ` ${same} ${same === 1 ? 'was' : 'were'} already here.` : ''}`)
             } catch (err) {
-              onError(err instanceof Error ? err.message : 'The file could not be read.')
+              onMessage(err instanceof Error ? err.message : 'The file could not be read.')
             }
             input.value = ''
           }}
@@ -209,6 +222,11 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
           </li>
         ))}
       </ul>
+      <div className="backup">
+        <button type="button" disabled={!some} title="One file with every board, to keep outside the browser. Import it to bring them back." onClick={() => attempt(exportBackup)}>
+          <Download size={14} aria-hidden /> Back up all boards
+        </button>
+      </div>
       <div className="examples" role="group" aria-label="Start from a template">
         <h3>Start from a template</h3>
         {EXAMPLES.map((e) => (
@@ -221,7 +239,7 @@ function Boards({ onError }: Pick<Props, 'onError'>) {
   )
 }
 
-export function Palette({ onAdd, onError }: Props) {
+export function Palette({ onAdd, onMessage }: Props) {
   const [tab, setTab] = useState<'components' | 'boards'>('components')
   return (
     <aside className="palette" aria-label="Components and boards">
@@ -232,7 +250,7 @@ export function Palette({ onAdd, onError }: Props) {
           </button>
         ))}
       </div>
-      {tab === 'components' ? <Components onAdd={onAdd} /> : <Boards onError={onError} />}
+      {tab === 'components' ? <Components onAdd={onAdd} /> : <Boards onMessage={onMessage} />}
     </aside>
   )
 }

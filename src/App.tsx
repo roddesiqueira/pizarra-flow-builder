@@ -499,7 +499,7 @@ function Workspace() {
         </header>
       )}
 
-      {left && !present && <Palette onAdd={addInView} onError={setMessage} />}
+      {left && !present && <Palette onAdd={addInView} onMessage={setMessage} />}
       {left && !present && <Splitter side="left" />}
 
       <main>

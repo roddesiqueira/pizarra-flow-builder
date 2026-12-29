@@ -1,5 +1,5 @@
 import { type BoardNode, rectOf } from './model'
-import { markExported, toBoard, useBoard } from './store'
+import { markExported, toBackup, toBoard, useBoard } from './store'
 
 const fileName = (name: string) =>
   name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'board'
@@ -16,6 +16,14 @@ function download(blob: Blob, name: string) {
 export function exportJson() {
   const board = toBoard(useBoard.getState())
   download(new Blob([JSON.stringify(board, null, 2)], { type: 'application/json' }), `${fileName(board.name)}.json`)
+  markExported()
+}
+
+/** Every board in one file, to keep somewhere safer than the browser. */
+export function exportBackup() {
+  const backup = toBackup(useBoard.getState())
+  const day = new Date(backup.exportedAt).toLocaleDateString('sv')
+  download(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `pizarra-backup-${day}.json`)
   markExported()
 }
 

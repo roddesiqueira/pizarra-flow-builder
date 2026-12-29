@@ -511,6 +511,10 @@ input.stage-name { width: 120px; }
 .rescue h1 { font-size: 17px; }
 .rescue div { display: flex; gap: 8px; }
 
+.backup { flex: none; padding: 8px 12px; border-top: 1px solid var(--line); }
+.backup button { width: 100%; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-2); border-radius: 4px; font-weight: 500; }
+.backup button:hover:enabled { border-color: var(--blue); color: var(--blue); }
+.backup button:disabled { color: var(--ink-3, var(--ink-2)); opacity: .55; }
 .examples { flex: none; padding: 10px 0 8px; border-top: 1px solid var(--line); display: grid; }
 .examples h3 { font-size: 11.5px; font-weight: 400; color: var(--ink-2); padding: 0 12px 4px; }
 .example { padding: 7px 12px; text-align: left; color: var(--blue); font-weight: 500; }

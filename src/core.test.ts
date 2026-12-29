@@ -13,7 +13,7 @@ import { keys } from './keys'
 import { alternatives, dataAs, differs } from './replace'
 import { reviewBoard } from './review'
 import { type Arrow, route, routeAll } from './route'
-import { flushSave, toBoard, useBoard } from './store'
+import { flushSave, toBackup, toBoard, useBoard } from './store'
 import { emptyVolume, readNumber, volumeOf, withVolume } from './volume'
 import { litZone, traceOf, zonesInOrder } from './walk'
 
@@ -128,6 +128,79 @@ describe('storage', () => {
     s().importBoard(JSON.stringify(toBoard(s())))
     expect(s().boardId).not.toBe(id)
     expect(s().boards).toHaveLength(2)
+  })
+})
+
+describe('a backup', () => {
+  const drawn = (name: string, label: string) => {
+    s().newBoard()
+    s().setName(name)
+    s().addNode(at('source', label, 0, 0))
+    flushSave()
+  }
+  const text = () => JSON.stringify(toBackup(s()))
+
+  it('has every board with something on it, the open one as it is now', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    s().addNode(at('storage', 'not saved yet', 300, 0))
+    const names = toBackup(s()).boards.map((b) => [b.name, b.nodes.length])
+    // Not the empty one every test starts with.
+    expect(names).toEqual([['Two', 2], ['One', 1]])
+    // Or the next test would find it saved on its way out.
+    flushSave()
+  })
+
+  it('brings the boards back where there are none, and opens the latest', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    localStorage.clear()
+    s().newBoard()
+    expect(s().importBoard(file)).toEqual({ added: 2, same: 0 })
+    expect(s().boards.map((b) => b.name).sort()).toEqual(['One', 'Two'])
+    expect(s().name).toBe('Two')
+    expect(s().nodes).toHaveLength(1)
+  })
+
+  it('adds only what is not here already, and never overwrites a board changed since', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    expect(s().importBoard(file)).toEqual({ added: 0, same: 2 })
+    s().addNode(at('storage', 'later', 300, 0))
+    flushSave()
+    expect(s().importBoard(file)).toEqual({ added: 1, same: 1 })
+    expect(s().boards.filter((b) => b.count).map((b) => [b.name, b.count]).sort()).toEqual([['One', 1], ['Two', 1], ['Two', 2]])
+    // It stays on what was being drawn.
+    expect(s().nodes).toHaveLength(2)
+  })
+
+  it('skips what is not a board, and says so when nothing is', () => {
+    drawn('One', 'a')
+    const file = JSON.parse(text())
+    localStorage.clear()
+    s().newBoard()
+    expect(s().importBoard(JSON.stringify({ ...file, boards: [7, { hello: 1 }, ...file.boards] }))).toEqual({ added: 1, same: 0 })
+    expect(() => s().importBoard(JSON.stringify({ ...file, boards: [7] }))).toThrow('no boards')
+  })
+
+  it('says how many fitted when the storage fills up', () => {
+    drawn('One', 'a')
+    drawn('Two', 'b')
+    const file = text()
+    localStorage.clear()
+    s().newBoard()
+    flushSave()
+    const real = Storage.prototype.setItem
+    let writes = 0
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
+      if (k.startsWith('pizarra:board:') && ++writes > 1) throw new Error('full')
+      real.call(this, k, v)
+    })
+    expect(() => s().importBoard(file)).toThrow('Only 1 of 2')
+    spy.mockRestore()
+    expect(s().boards.filter((b) => b.count).length).toBe(1)
   })
 })
 
