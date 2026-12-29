@@ -61,6 +61,8 @@ export const ES: Record<string, string> = {
   'Start with where the data comes from': 'Empieza por dónde nace el dato',
   'Press {key} for a source, or right-click anywhere to add a component.': 'Pulsa {key} para una fuente, o haz clic derecho donde quieras para añadir una pieza.',
   'Point at it and drag from one of its edges to connect the next one.': 'Apunta a ella y arrastra desde uno de sus bordes para conectar la siguiente.',
+  'Tap {menu}, above, to add a source.': 'Toca {menu}, arriba, para añadir una fuente.',
+  'Tap it and drag from one of its edges to connect the next one.': 'Tócala y arrastra desde uno de sus bordes para conectar la siguiente.',
   Description: 'Descripción',
   Name: 'Nombre',
   Text: 'Texto',

@@ -29,6 +29,9 @@ import { Stages } from './Stages'
 import { useBoard } from './store'
 import { type Lit, litZone, traceOf, zonesInOrder } from './walk'
 
+/** A phone or a small tablet, where the side panels do not fit beside the board. The same width as in styles.css. */
+const isSmall = () => typeof matchMedia === 'function' && matchMedia('(max-width: 900px)').matches
+
 /** In English: they are translated where they are shown. */
 export const SHORTCUTS: [string, string][] = [
   ['/', 'Add a component by name'],
@@ -105,8 +108,9 @@ function Workspace() {
   const lit = inZone ?? onTrace
   const drawnEdges = useMemo(() => dim(edges, lit?.edges), [edges, lit])
   const canvas = useRef<HTMLDivElement>(null)
-  const [left, setLeft] = useState(true)
-  const [right, setRight] = useState(true)
+  // On a small screen the panels lie over the board, so they start closed.
+  const [left, setLeft] = useState(() => !isSmall())
+  const [right, setRight] = useState(() => !isSmall())
   const [tab, setTab] = useState<Tab | null>(null)
   const [help, setHelp] = useState(false)
   const [styling, setStyling] = useState(false)
@@ -511,7 +515,16 @@ function Workspace() {
         </header>
       )}
 
-      {left && !present && <Palette onAdd={addInView} onMessage={setMessage} />}
+      {left && !present && (
+        <Palette
+          onAdd={(item) => {
+            addInView(item)
+            // It was lying over the place where the component went.
+            if (isSmall()) setLeft(false)
+          }}
+          onMessage={setMessage}
+        />
+      )}
       {left && !present && <Splitter side="left" />}
 
       <main>
@@ -738,8 +751,10 @@ function Workspace() {
           {nodes.length === 0 && !present && (
             <div className="empty">
               <h1>{t('Start with where the data comes from')}</h1>
-              <p>{tParts('Press {key} for a source, or right-click anywhere to add a component.', { key: <kbd key="key">1</kbd> })}</p>
-              <p>{t('Point at it and drag from one of its edges to connect the next one.')}</p>
+              <p className="with-pointer">{tParts('Press {key} for a source, or right-click anywhere to add a component.', { key: <kbd key="key">1</kbd> })}</p>
+              <p className="with-pointer">{t('Point at it and drag from one of its edges to connect the next one.')}</p>
+              <p className="with-touch">{tParts('Tap {menu}, above, to add a source.', { menu: <strong key="menu">{t('Pipeline')}</strong> })}</p>
+              <p className="with-touch">{t('Tap it and drag from one of its edges to connect the next one.')}</p>
             </div>
           )}
         </div>

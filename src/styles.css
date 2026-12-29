@@ -71,6 +71,8 @@ svg.lucide { stroke-width: 1.6; }
 .ghost:hover:not(:disabled) { border-color: var(--blue); color: var(--blue-dark); background: var(--blue-soft); }
 .round { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
 .round:hover { background: var(--line); }
+.lang { height: 28px; padding: 0 4px; background: #fff; border: 1px solid var(--line-2); border-radius: 4px; font-weight: 500; }
+.lang:hover { border-color: var(--blue); }
 main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
 /* ---------- toolbar ---------- */
@@ -86,6 +88,8 @@ main { grid-area: main; display: flex; flex-direction: column; min-width: 0; min
 }
 @container toolbar (max-width: 465px) {
   .toolbar .icon { width: 24px; }
+  /* The practice panel, below, has the same clock. */
+  .toolbar .primary { display: none; }
 }
 .tool-end { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
 .icon { width: 28px; height: 28px; border-radius: 4px; display: grid; place-items: center; color: var(--ink-2); flex: none; }
@@ -528,3 +532,38 @@ input.stage-name { width: 120px; }
 .check { display: flex; gap: 9px; align-items: flex-start; line-height: 1.4; cursor: pointer; }
 .check input { margin: 2px 0 0; accent-color: var(--blue); width: 15px; height: 15px; flex: none; }
 .check small { display: block; color: var(--ink-2); font-size: 11.5px; }
+
+/* ---------- small screens ---------- */
+/* A phone or a small tablet: the board takes the whole width and the side panels open over it. The same width as in App.tsx. */
+@media (max-width: 900px) {
+  .app { grid-template: 44px minmax(0, 1fr) / minmax(0, 1fr); grid-template-areas: 'top' 'main'; }
+  /* Between the toolbar, which has the buttons that close them, and the tabs of the practice panel. */
+  .palette, .inspector { grid-area: main; z-index: 9; margin-block: 40px; width: min(320px, 100vw - 48px); box-shadow: 0 6px 28px #1f272d4d; }
+  .palette { justify-self: start; }
+  .inspector { justify-self: end; }
+  .splitter-left, .splitter-right { display: none; }
+  .practice.is-open { height: clamp(120px, var(--bottom, min(270px, 45dvh)), 100dvh - 180px); }
+}
+@media (max-width: 700px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar .ghost { padding: 0 7px; }
+  .topbar .ghost span, .topbar .slash { display: none; }
+  .board-name { flex: 1; min-width: 0; }
+  .topbar .spacer { display: none; }
+  /* Only its icon: it turns red when the board could not be saved. */
+  .save { font-size: 0; gap: 0; }
+  .help div { grid-template-columns: 104px 1fr; gap: 8px; }
+  .toolbar { padding: 0 4px; }
+  .stages { max-width: calc(100% - 132px); }
+}
+@media (max-width: 480px) {
+  .topbar strong { display: none; }
+  .empty h1 { font-size: 17px; }
+}
+.with-touch { display: none; }
+/* A finger cannot point at a component without pressing it: its connectors show once it is selected. */
+@media (hover: none) {
+  .react-flow__node.selected .react-flow__handle { opacity: 1; }
+  .with-pointer { display: none; }
+  .with-touch { display: block; }
+}
