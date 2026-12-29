@@ -1,4 +1,3 @@
-import { toBlob } from 'html-to-image'
 import { type BoardNode, rectOf } from './model'
 import { markExported, toBoard, useBoard } from './store'
 
@@ -45,7 +44,8 @@ export async function renderPng(): Promise<Blob> {
   }
   const width = Math.ceil((right - left) + MARGIN * 2)
   const height = Math.ceil((bottom - top) + MARGIN * 2)
-  await document.fonts.ready
+  // Only needed here, and the heaviest part of the app: it is fetched the first time a picture is asked for.
+  const [{ toBlob }] = await Promise.all([import('html-to-image'), document.fonts.ready])
   const blob = await toBlob(viewport, {
     backgroundColor: '#f6f7f9',
     width,
