@@ -10,6 +10,63 @@ const [orders, clickstream, iot, migration, saas, rag] = PROMPTS.map((p) => p.bo
  * The layers of a table keep their names (Bronze, Silver, Gold): model.ts finds the layer by them, in any language.
  */
 export const ES: Record<string, string> = {
+  // The page that presents the tool
+  'Pizarra · Design data pipelines on a whiteboard': 'Pizarra · Diseña pipelines de datos en una pizarra',
+  'Open the whiteboard': 'Abrir la pizarra',
+  'Design data pipelines on a whiteboard': 'Diseña pipelines de datos en una pizarra',
+  'Draw the flow, write down the decision behind each piece and explain it step by step. It runs in your browser: no account, nothing to install.':
+    'Dibuja el flujo, apunta la decisión que hay detrás de cada pieza y explícalo paso a paso. Funciona en tu navegador: sin cuenta y sin instalar nada.',
+  'See what it does': 'Ver qué hace',
+  'Free and open source. Your boards stay in your browser.': 'Gratis y de código abierto. Tus tableros se quedan en tu navegador.',
+  'Pizarra with an orders pipeline drawn on it: the sources, a lakehouse with its bronze, silver and gold tables, and who reads them.':
+    'Pizarra con un pipeline de pedidos dibujado: las fuentes, un lakehouse con sus tablas bronze, silver y gold, y quién las lee.',
+  Draw: 'Dibuja',
+  'Draw it as fast as you think it': 'Dibújalo tan rápido como lo piensas',
+  'Components for every step, from the sources to who reads the data: generic ones and the Databricks ones, joined by batch, streaming or control arrows.':
+    'Piezas para cada paso, desde las fuentes hasta quien lee los datos: genéricas y de Databricks, unidas por flechas de batch, de streaming o de control.',
+  'From a bronze table, {key} adds its silver one and then its gold one, connected and already named.':
+    'Desde una tabla bronze, {key} añade su silver y después su gold, conectadas y ya con nombre.',
+  'Select a pipeline and repeat it for other tables: customers, products…': 'Selecciona un pipeline y repítelo para otras tablas: customers, products…',
+  'Drop a component on an arrow and it goes in the middle.': 'Suelta una pieza sobre una flecha y queda en medio.',
+  'Three pipelines of bronze, silver and gold tables, for orders, customers and products, with the names written by the tool.':
+    'Tres pipelines de tablas bronze, silver y gold, para orders, customers y products, con los nombres escritos por la herramienta.',
+  Decide: 'Decide',
+  'Write down the decisions, not only the boxes': 'Apunta las decisiones, no solo las cajas',
+  'How it is loaded, how fresh it has to be, what happens when it fails, who can read it. Each component, arrow and zone keeps its own decisions, and the board shows them.':
+    'Cómo se carga, qué frescura necesita, qué pasa cuando falla, quién puede leerlo. Cada pieza, flecha y zona guarda sus propias decisiones, y el tablero las enseña.',
+  'The panel suggests what is usual for the selected piece. One click writes it down; nothing is added on its own.':
+    'El panel recomienda lo habitual para la pieza seleccionada. Con un clic queda apuntado; nada se añade solo.',
+  'Copy the decisions of one piece and paste them on many.': 'Copia las decisiones de una pieza y pégalas en muchas.',
+  'A checklist shows what is still undecided and takes you to it.': 'Una checklist enseña lo que falta por decidir y te lleva hasta ello.',
+  'The decisions panel of a bronze table, with what is usual for it suggested above the list.':
+    'El panel de decisiones de una tabla bronze, con lo habitual para ella recomendado encima de la lista.',
+  Explain: 'Explica',
+  'Explain it to someone else': 'Explícaselo a otra persona',
+  'Present the board zone by zone with the panels hidden, or follow the data from any table to see everything before and after it.':
+    'Presenta el tablero zona a zona con los paneles ocultos, o sigue los datos desde cualquier tabla para ver todo lo que hay antes y después.',
+  'Export a PNG, a JSON that opens again, or a Markdown document with every decision.':
+    'Exporta un PNG, un JSON que se vuelve a abrir o un documento Markdown con todas las decisiones.',
+  'Stages keep earlier versions of a design next to the current one.': 'Las etapas guardan versiones anteriores de un diseño junto a la actual.',
+  'Practise architecture questions with prompts, notes and a timer.': 'Practica preguntas de arquitectura con enunciados, notas y un cronómetro.',
+  'The lakehouse zone of the board while presenting, with the other zones out of view.':
+    'La zona del lakehouse durante la presentación, con las demás zonas fuera de la vista.',
+  Also: 'Además',
+  'Nothing leaves your browser': 'Nada sale de tu navegador',
+  'No server and no account. Boards are saved in your browser, and one file backs them all up.':
+    'Sin servidor y sin cuenta. Los tableros se guardan en tu navegador, y un solo archivo hace copia de todos.',
+  'Templates to start from': 'Plantillas para empezar',
+  'Batch, real time, both together, and a worked example of an orders lakehouse.':
+    'Batch, tiempo real, los dos juntos y un ejemplo resuelto de un lakehouse de pedidos.',
+  'Volume calculator': 'Calculadora de volumen',
+  'Events and their size, turned into MB/s, TB a day and TB a year.': 'Los eventos y su tamaño, convertidos en MB/s, TB al día y TB al año.',
+  'In English or Spanish': 'En inglés o en español',
+  'It follows your browser, and it also works on a tablet or a phone.': 'Sigue a tu navegador, y también funciona en una tablet o un móvil.',
+  'Start from a blank board or from a template': 'Empieza con un tablero en blanco o con una plantilla',
+  'It opens straight away: there is nothing to sign up for.': 'Se abre al momento: no hay que registrarse en nada.',
+  'Code on GitHub': 'Código en GitHub',
+  'MIT licence': 'Licencia MIT',
+  'Built with {flow}.': 'Hecho con {flow}.',
+  'Not affiliated with Databricks.': 'Sin relación con Databricks.',
   /* ---------- top bar ---------- */
   'Untitled board': 'Tablero sin título',
   'Board name': 'Nombre del tablero',

@@ -15,10 +15,11 @@ You need Node.js 24 or later, or 22.13 and later 22.x.
 git clone https://github.com/roddesiqueira/pizarra-flow-builder.git
 cd pizarra-flow-builder
 npm install
-npm run dev      # http://localhost:5199
+npm run dev      # http://localhost:5199 is the home page, and /app/ the tool
 ```
 
-`npm run build` creates a static site in `dist/` that works from any folder.
+`npm run build` creates a static site in `dist/` that works from any folder: the home page that presents the tool at
+its root, and the tool in `app/`.
 
 | Command | What it checks |
 | --- | --- |
@@ -28,6 +29,9 @@ npm run dev      # http://localhost:5199
 | `npm run test:e2e` | The built app in a browser, with Playwright (`e2e/`). The first time, run `npx playwright install chromium` |
 
 Every push and pull request runs all four on GitHub Actions, and what reaches `main` is published as the demo above.
+
+The pictures on the home page are screenshots of the tool, in both languages. After changing what they show, take them
+again with `npm run build` and then `npm run shots` (it shrinks them if ImageMagick is installed).
 
 ## What it does
 
@@ -87,6 +91,8 @@ brings them back, there or in another browser. A single board can be exported to
 | `src/document.ts` | The design as a Markdown document |
 | `src/i18n.ts`, `src/es.ts` | Language, and the Spanish for every text |
 | `src/styles.css` | Colours (top of the file) and appearance |
+| `index.html`, `src/Landing.tsx`, `src/landing.css` | The home page that presents the tool |
+| `src/shots/`, `scripts/shots.mjs` | Its screenshots, and the script that takes them |
 
 To add components or decision options, edit the lists in `src/model.ts`. Text is written in English in the code, inside
 `t('…')`, and its Spanish goes in `src/es.ts`: a test fails if one is missing.

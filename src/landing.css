@@ -1,0 +1,110 @@
+/* The page that presents the tool. It shares the colours of the tool (top of styles.css) and none of its layout. */
+:root {
+  --blue: #2272b4;
+  --blue-dark: #0e538b;
+  --blue-soft: #f0f8ff;
+  --ink: #11171c;
+  --ink-2: #5f7281;
+  --line: #e8ecf0;
+  --line-2: #d1d9e1;
+  --bg: #f6f7f9;
+  --mono: 'DM Mono', ui-monospace, monospace;
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink);
+  background: #fff;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, figure { margin: 0; padding: 0; }
+ul { list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; }
+select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+
+.landing { --side: clamp(18px, 4vw, 40px); }
+.landing > header, .landing > footer, main > * { width: min(1120px, 100% - 2 * var(--side)); margin-inline: auto; }
+
+/* Top bar */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; }
+.brand strong { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.logo { width: 28px; height: 28px; flex: none; }
+.top nav { display: flex; align-items: center; gap: 6px; }
+.lang { height: 34px; padding: 0 6px; background: #fff; border: 1px solid var(--line-2); border-radius: 6px; font-size: 14px; }
+.lang:hover { border-color: var(--blue); }
+.plain { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 6px; font-size: 15px; font-weight: 500; color: var(--ink-2); text-decoration: none; }
+.plain:hover { color: var(--ink); background: var(--bg); }
+
+.button { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 8px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.button:hover { background: var(--blue-dark); }
+.button.is-small { height: 34px; padding: 0 14px; border-radius: 6px; font-size: 14px; }
+
+/* Opening */
+.hero { padding-top: clamp(36px, 7vw, 84px); text-align: center; }
+.hero h1 { max-width: 16ch; margin-inline: auto; font-size: clamp(36px, 6.2vw, 64px); line-height: 1.04; font-weight: 600; letter-spacing: -.03em; text-wrap: balance; }
+.lead { max-width: 58ch; margin: 22px auto 0; font-size: clamp(17px, 1.7vw, 20px); color: var(--ink-2); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 30px; }
+.actions .plain { height: 48px; padding: 0 16px; font-size: 16px; }
+.fine { margin-top: 16px; font-size: 14px; color: var(--ink-2); }
+
+.shot { border: 1px solid var(--line-2); border-radius: 10px; background: var(--bg); overflow: hidden; }
+.shot img { width: 100%; }
+.shot.is-main { margin-top: clamp(32px, 5vw, 56px); border-radius: 12px; box-shadow: 0 1px 2px rgb(31 39 45 / 6%), 0 18px 48px -12px rgb(31 39 45 / 22%); }
+/* The panel is narrow as it is in the tool: shown at its own size, on the board's background. */
+.shot.is-narrow { display: grid; place-items: center; padding: clamp(18px, 3vw, 32px); }
+.shot.is-narrow img { width: 280px; border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 10px 30px -10px rgb(31 39 45 / 22%); }
+
+/* What it does */
+.features { display: grid; gap: clamp(56px, 9vw, 112px); padding-top: clamp(64px, 10vw, 128px); }
+.feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(24px, 5vw, 64px); }
+.feature:nth-child(even) .feature-text { order: 2; }
+.kicker { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); }
+.kicker span { color: var(--ink-2); }
+.feature h2, .closing h2 { margin-top: 10px; font-size: clamp(26px, 3.2vw, 36px); line-height: 1.12; font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+.feature-text > p:not(.kicker) { margin-top: 14px; color: var(--ink-2); text-wrap: pretty; }
+.feature ul { display: grid; gap: 10px; margin-top: 20px; }
+.feature li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; }
+.feature li svg { margin-top: 4px; color: var(--blue); }
+kbd { display: inline-block; min-width: 22px; padding: 0 5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: #fff; font-family: var(--mono); font-size: 13px; line-height: 20px; text-align: center; }
+
+.more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: clamp(64px, 10vw, 128px); border-block: 1px solid var(--line-2); }
+.more > div { padding: 26px 22px; }
+.more > div + div { border-left: 1px solid var(--line); }
+.more h3 { font-size: 16px; font-weight: 600; }
+.more p { margin-top: 6px; font-size: 15px; color: var(--ink-2); }
+
+.closing { padding: clamp(64px, 10vw, 120px) 0; text-align: center; }
+.closing h2 { margin-top: 0; }
+.closing p { margin: 12px 0 26px; color: var(--ink-2); }
+
+.landing > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 22px 0 32px; border-top: 1px solid var(--line-2); font-size: 14px; color: var(--ink-2); }
+footer .brand strong { font-size: 15px; color: var(--ink); }
+footer .logo { width: 22px; height: 22px; }
+footer a { text-underline-offset: 3px; }
+footer a:hover { color: var(--ink); }
+
+@media (max-width: 860px) {
+  .feature { grid-template-columns: minmax(0, 1fr); }
+  .feature:nth-child(even) .feature-text { order: 0; }
+  .more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .more > div:nth-child(3) { border-left: 0; }
+  .more > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 600px) {
+  /* The whole tool does not fit a phone at a size that can be read: the middle of it, with the board, larger. */
+  .shot.is-main img { aspect-ratio: 4 / 3; object-fit: cover; object-position: 30% 50%; }
+}
+@media (max-width: 520px) {
+  /* The large button is right below. */
+  .top .button { display: none; }
+  .more { grid-template-columns: minmax(0, 1fr); }
+  .more > div { padding-inline: 4px; }
+  .more > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .actions .button { width: 100%; justify-content: center; }
+}
