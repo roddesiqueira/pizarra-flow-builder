@@ -9,8 +9,8 @@ Hace falta Node.js 24 o posterior, o 22.13 y posteriores de la 22.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5199
-npm run build    # sitio estático en dist/, sirve desde cualquier carpeta
+npm run dev      # http://localhost:5199 es la portada, y /app/ la herramienta
+npm run build    # sitio estático en dist/, sirve desde cualquier carpeta: la portada en la raíz y la herramienta en app/
 ```
 
 | Comando | Qué comprueba |
@@ -21,6 +21,9 @@ npm run build    # sitio estático en dist/, sirve desde cualquier carpeta
 | `npm run test:e2e` | La aplicación ya construida en un navegador, con Playwright (`e2e/`). La primera vez, `npx playwright install chromium` |
 
 Cada push y cada pull request pasan las cuatro en GitHub Actions, y lo que llega a `main` se publica como la demo de arriba.
+
+Las imágenes de la portada son capturas de la herramienta, en los dos idiomas. Si cambia lo que enseñan, se vuelven a
+sacar con `npm run build` y después `npm run shots` (las reduce si ImageMagick está instalado).
 
 - **Idioma**: en español o en inglés. Sigue el del navegador y se cambia con el selector de la barra de arriba. Las plantillas están en inglés.
 
@@ -71,6 +74,8 @@ en un archivo, e **Importar** los recupera, ahí o en otro navegador. Un tablero
 | `src/walk.ts` | Orden de las zonas al presentar y recorrido del dato |
 | `src/volume.ts` | Cálculo de volumen |
 | `src/styles.css` | Colores (al principio del archivo) y aspecto |
+| `index.html`, `src/Landing.tsx`, `src/landing.css` | La portada que presenta la herramienta |
+| `src/shots/`, `scripts/shots.mjs` | Sus capturas, y el script que las saca |
 | `src/databricks-icons.ts` | Iconos copiados de `@databricks/design-system` 2.0.21 (ver [NOTICE.md](NOTICE.md)) |
 | `src/prompts.ts` | Enunciados de práctica |
 | `src/document.ts` | El diseño como documento Markdown |

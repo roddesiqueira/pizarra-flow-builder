@@ -19,7 +19,7 @@ async function saved(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(page.locator('.react-flow')).toBeVisible()
 })
 
@@ -98,7 +98,7 @@ test('copies from one tab and pastes in another', async ({ page, context }) => {
   await saved(page)
 
   const other = await context.newPage()
-  await other.goto('/')
+  await other.goto('/app/')
   await other.getByRole('tab', { name: 'Boards' }).click()
   await other.getByRole('button', { name: 'New board' }).click()
   await expect(nodes(other)).toHaveCount(0)
@@ -124,7 +124,7 @@ test('speaks Spanish when asked, and goes on with the same board', async ({ page
 test('follows the language of the browser', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'es-ES' })
   const page = await context.newPage()
-  await page.goto('/')
+  await page.goto('/app/')
   await expect(page.getByRole('heading', { name: 'Empieza por dónde nace el dato' })).toBeVisible()
   await context.close()
 })
@@ -340,4 +340,34 @@ test('moves the board when dragging inside a zone, and the zone only from its ba
   await expect(name).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(zone).toContainText('Ingest')
+})
+
+test.describe('the page that presents the tool', () => {
+  test('opens the whiteboard', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Design data pipelines on a whiteboard')
+    for (const image of await page.locator('img').all()) {
+      await image.scrollIntoViewIfNeeded()
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+    }
+    await page.getByRole('link', { name: 'Open the whiteboard' }).first().click()
+    await expect(page).toHaveURL(/\/app\/$/)
+    await expect(page.locator('.react-flow')).toBeVisible()
+  })
+
+  test('is read in Spanish, and so is the whiteboard after it', async ({ page }) => {
+    await page.goto('/')
+    await page.getByLabel('Language').selectOption('es')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Diseña pipelines de datos en una pizarra')
+    await expect(page).toHaveTitle(/Diseña pipelines/)
+    await page.getByRole('link', { name: 'Abrir la pizarra' }).first().click()
+    await expect(page.getByRole('tab', { name: 'Tableros' })).toBeVisible()
+  })
+
+  test('fits a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 })
+    await page.goto('/')
+    await expect(page.getByRole('link', { name: 'Open the whiteboard' }).first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  })
 })
